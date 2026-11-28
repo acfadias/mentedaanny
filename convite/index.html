@@ -44,6 +44,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--text);line-
 h1{font-family:var(--display);font-weight:300;font-style:italic;color:var(--rose);font-size:clamp(96px,30vw,150px);line-height:.85;letter-spacing:-.05em;margin:18px 0 0;position:relative;z-index:1;font-variation-settings:"opsz" 144;animation:sobe 1.1s var(--ease) 1.4s both}
 .breve{font-family:var(--display);font-size:30px;letter-spacing:-.01em;margin:6px 0 0;animation:sobe 1s var(--ease) 1.7s both}
 @keyframes sobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.aviso{text-align:center;font-size:15px;color:var(--muted);margin:12px 10px 0;line-height:1.5;animation:sobe 1s var(--ease) 2.2s both}
 .texto{font-family:var(--display);font-size:22px;line-height:1.4;text-align:center;margin:26px 4px 0;text-wrap:balance;animation:sobe 1s var(--ease) 2.1s both}
 /* formulário */
 .card{background:var(--surface);border-radius:24px;padding:20px 18px;margin-top:14px}
@@ -103,6 +104,7 @@ body.enviado form{display:none}
   </header>
 
   <p class="texto">Você está convidado para conhecer a Serena ainda na maternidade. Se preferir esperar um pouquinho, é só nos contar: o abraço fica guardado para depois.</p>
+  <p class="aviso">Como a Serena é quem escolhe o dia, avisaremos o melhor dia e horário para a visita assim que ela chegar.</p>
 
   <div class="sec"><span class="n">01</span><h2>Sua resposta</h2></div>
   <form class="card" id="rsvp" novalidate>
@@ -116,7 +118,7 @@ body.enviado form{display:none}
       <div><label class="rot">Quantas pessoas vêm com você (contando você)</label>
         <div class="qtd"><button type="button" data-q="-1" aria-label="Menos">−</button><output id="pessoas">1</output><button type="button" data-q="1" aria-label="Mais">+</button></div></div>
       <div id="acomp"></div>
-      <div><label class="rot" for="whats">WhatsApp, para avisarmos o melhor horário</label>
+      <div><label class="rot" for="whats">WhatsApp, para avisarmos o melhor dia e horário</label>
         <input class="campo" id="whats" name="whats" inputmode="tel" autocomplete="tel" placeholder="(61) 9 0000-0000"></div>
     </div>
     <label class="rot" for="recado" style="margin-top:12px">Um recadinho para a Serena (opcional)</label>
@@ -147,7 +149,7 @@ body.enviado form{display:none}
     <summary>Regras da maternidade</summary>
     <ul class="lista">
       <li>As visitas costumam durar 15 minutos, em rodadas de 2 pessoas por vez.</li>
-      <li>Os horários de visita são definidos pela maternidade. Quando a Serena chegar, avisamos o melhor horário.</li>
+      <li>Os horários de visita são definidos pela maternidade. Quando a Serena chegar, avisamos o melhor dia e horário.</li>
       <li>As regras podem mudar por orientação médica.</li>
     </ul>
     <p class="nota">Maternidade Brasília · Sudoeste · (61) 2196-5300</p>
@@ -184,7 +186,7 @@ $('#rsvp').addEventListener('submit', async e => {
   } catch (err) { btn.disabled = false; btn.textContent = 'Enviar resposta'; $('#erro').textContent = 'Não conseguimos enviar agora. Tente de novo em instantes.'; return; }
   const primeiro = nome.split(' ')[0];
   $('#ob-tit').textContent = resp === 'visitar' ? `Que alegria, ${primeiro}!` : `Obrigada pelo carinho, ${primeiro}!`;
-  $('#ob-txt').textContent = resp === 'visitar' ? 'Assim que a Serena chegar, avisamos o melhor horário para a visita.' : 'O abraço fica guardado. Logo, logo vocês se conhecem.';
+  $('#ob-txt').textContent = resp === 'visitar' ? 'Assim que a Serena chegar, avisamos o melhor dia e horário para a visita.' : 'O abraço fica guardado. Logo, logo vocês se conhecem.';
   document.body.classList.add('enviado'); scrollTo({ top: $('.obrigado').offsetTop - 20, behavior: 'smooth' }); confete();
 });
 function confete() {
