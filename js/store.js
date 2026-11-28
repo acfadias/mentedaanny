@@ -220,4 +220,15 @@ export async function funcao(nome) {
   }
   return data;
 }
+// Leitura e exclusão de outras tabelas (ex.: respostas do convite)
+export async function listarTabela(tabela, ordem = 'criado') {
+  if (!sb || !usuario) throw new Error('Entre na sua conta para ver.');
+  const { data, error } = await sb.from(tabela).select('*').order(ordem, { ascending: false });
+  if (error) throw new Error(/does not exist|schema cache/i.test(error.message) ? 'A lista de respostas ainda não existe: rode o comando do convite no Supabase.' : error.message);
+  return data;
+}
+export async function apagarDaTabela(tabela, id) {
+  const { error } = await sb.from(tabela).delete().eq('id', id);
+  if (error) throw error;
+}
 export async function sair() { await sb?.auth.signOut(); }

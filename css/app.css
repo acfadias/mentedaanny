@@ -684,3 +684,9 @@ dialog .row input{min-width:0;border:1px solid var(--line);background:var(--bg);
 .orc-bar i.carr{background:var(--fg)}
 .orc-limite{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg)}
 @media (max-width:560px){.orc-nums.quatro{grid-template-columns:repeat(2,1fr)}}
+
+/* Respostas do convite */
+.rsvp{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.rsvp:last-child{border-bottom:0}
+.rsvp b{font-weight:600;margin-right:8px}
+.recado{font-family:var(--display);font-style:italic;margin:6px 0 2px;color:var(--fg)}

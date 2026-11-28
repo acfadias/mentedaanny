@@ -10,7 +10,7 @@ import * as E from './entregas.js';
 import * as C from './compras.js';
 import { montarDia, planoTcc, remarcarTcc, segunda, TCC_BLOCOS, janelaParaAdiantar, adiantarTcc, pendenciasSemana } from './dia.js';
 
-const VERSAO = '30'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
+const VERSAO = '31'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const ICO_CORACAO = on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
@@ -782,7 +782,41 @@ function graficoCategorias(porCat) {
   return `<ul class="cat-bars">${itens.map(([c, v]) => `<li><button class="${finCat === c ? 'on' : ''}" data-act="fin-cat" data-v="${esc(c)}" data-tip="${esc(c)}: ${F.brl(v)}"><span>${esc(c)}</span><span class="cb"><i style="width:${v / max * 100}%"></i></span><b>${F.brl(v)}</b></button></li>`).join('')}</ul>`;
 }
 
-const TELAS = { hoje: telaHoje, semana: telaSemana, financas: telaFinancas, casa: telaCasa, faculdade: telaFaculdade, trabalho: telaTrabalho, devocional: telaDevocional, frases: telaFrases, ajustes: telaAjustes, geladeira: telaGeladeira };
+let CONVITE = { carregando: false, lista: null, erro: '' };
+async function carregarConvite() {
+  CONVITE.carregando = true; render();
+  try { CONVITE.lista = await S.listarTabela('convite'); CONVITE.erro = ''; } catch (e) { CONVITE.erro = e.message; }
+  CONVITE.carregando = false; if (rota === 'convite') render();
+}
+function telaConvite() {
+  if (!CONVITE.lista && !CONVITE.carregando && !CONVITE.erro) setTimeout(carregarConvite, 0);
+  const l = CONVITE.lista || [];
+  const vem = l.filter(r => r.resposta === 'visitar'), depois = l.filter(r => r.resposta !== 'visitar');
+  const pessoas = vem.reduce((s2, r) => s2 + (r.pessoas || 1), 0);
+  const wa = n => { const d = String(n || '').replace(/\D/g, ''); return d ? `https://wa.me/${d.length <= 11 ? '55' + d : d}` : null; };
+  const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const item = r => `<li class="rsvp"><div><b>${esc(r.nome)}</b>${r.resposta === 'visitar' ? `<span class="pill rose">${r.pessoas || 1} ${r.pessoas > 1 ? 'pessoas' : 'pessoa'}</span>` : '<span class="pill">guarda o abraço</span>'}
+      ${(r.acompanhantes || []).length ? `<p class="note" style="margin:4px 0 0">Com: ${r.acompanhantes.map(esc).join(', ')}</p>` : ''}
+      ${r.recado ? `<p class="recado">“${esc(r.recado)}”</p>` : ''}
+      <small class="muted">${quando(r.criado)}</small></div>
+    <div class="row">${wa(r.whatsapp) ? `<a class="btn ghost sm" href="${wa(r.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="x" data-act="del-rsvp" data-id="${r.id}" title="Apagar resposta">×</button></div></li>`;
+  return `<div class="view">
+    <div class="hero"><div><p class="eyebrow">Convite</p><h1>Quem vem <em>conhecer a Serena.</em></h1></div>
+      <div class="hero-side"><button class="btn ghost sm" data-act="convite-atualizar">Atualizar</button><a class="btn ghost sm" href="https://acfadias.github.io/mentedaanny/convite/" target="_blank" rel="noopener">Abrir convite ↗</a></div></div>
+    ${CONVITE.erro ? `<div class="banner">${esc(CONVITE.erro)}</div>` : ''}
+    <div class="grid fin-tiles">
+      <div class="card fin-tile rose"><p class="eyebrow">Vão visitar</p><b>${vem.length}</b><span>respostas</span></div>
+      <div class="card fin-tile"><p class="eyebrow">Pessoas na maternidade</p><b>${pessoas}</b><span>contando acompanhantes</span></div>
+      <div class="card fin-tile ok"><p class="eyebrow">Guardam o abraço</p><b>${depois.length}</b><span>para depois</span></div>
+      <div class="card fin-tile"><p class="eyebrow">Recadinhos</p><b>${l.filter(r => r.recado).length}</b><span>para a Serena</span></div>
+    </div>
+    <div class="grid" style="margin-top:clamp(14px,2vw,22px)">
+      <section class="card c-7"><h2>Vão visitar <small>${pessoas} pessoas · lembre: rodadas de 2, 15 min</small></h2><ul class="list">${vem.map(item).join('') || `<li class="empty">${CONVITE.carregando ? 'Carregando…' : 'Ninguém ainda.'}</li>`}</ul>
+        ${vem.length ? '<button class="btn ghost sm" data-act="copiar-lista" style="margin-top:12px">Copiar lista de nomes</button>' : ''}</section>
+      <section class="card line c-5"><h2>Guardam o abraço</h2><ul class="list">${depois.map(item).join('') || '<li class="empty">Ninguém ainda.</li>'}</ul></section>
+    </div></div>`;
+}
+const TELAS = { hoje: telaHoje, convite: telaConvite, semana: telaSemana, financas: telaFinancas, casa: telaCasa, faculdade: telaFaculdade, trabalho: telaTrabalho, devocional: telaDevocional, frases: telaFrases, ajustes: telaAjustes, geladeira: telaGeladeira };
 
 // ---------- Render ----------
 function render(anima = false) {
@@ -803,6 +837,7 @@ function render(anima = false) {
     pintarTimer();
   }
   if (rota === 'faculdade') pintarPomo();
+  if (rota === 'convite' && anima && CONVITE.lista) carregarConvite();
   if (rota === 'financas' && anima) { const h = $('.fin-hist'); if (h) h.scrollLeft = h.scrollWidth; }
   if (rota === 'geladeira') relogio();
 }
@@ -1073,6 +1108,9 @@ document.addEventListener('click', e => {
     case 'ocultar': { const ev = EVS.get(id); if (ev) dialogoOcultar(ev); break; }
     case 'mostrar-ev': A.mostrar(b.dataset.tipo, id); toast('Voltou a aparecer.'); break;
     case 'entregue': { const on = b.dataset.on === '1'; E.marcar(b.dataset.k, on); if (on) { festa(); toast('Entregue! Menos um peso. Orgulho de você.', 4000); } break; }
+    case 'convite-atualizar': carregarConvite(); break;
+    case 'del-rsvp': if (confirm('Apagar esta resposta?')) S.apagarDaTabela('convite', id).then(carregarConvite).catch(e => toast('Não deu: ' + e.message, 4000)); break;
+    case 'copiar-lista': { const txt = (CONVITE.lista || []).filter(r => r.resposta === 'visitar').map(r => [r.nome, ...(r.acompanhantes || [])].join(', ') + (r.whatsapp ? ` · ${r.whatsapp}` : '')).join('\n'); navigator.clipboard?.writeText(txt).then(() => toast('Lista copiada.'), () => toast('Não consegui copiar.')); break; }
     case 'novo-comp': dialogoCompromisso(b.dataset.fonte, b.dataset.data); break;
     case 'semana': semanaOffset = b.dataset.v === '0' ? 0 : semanaOffset + Number(b.dataset.v); render(true); break;
     case 'del-comp': if (confirm('Apagar este compromisso?')) S.update('compromissos', [], l => l.filter(c => c.id !== id)); break;
