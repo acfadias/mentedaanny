@@ -32,8 +32,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--text);line-
 .sec h2{font-family:var(--display);font-weight:400;font-size:30px;letter-spacing:-.02em;margin:0;line-height:1.05}
 @keyframes colorir{0%{filter:grayscale(1) contrast(1.05) brightness(.98)}55%{filter:grayscale(.5) sepia(.25)}100%{filter:none}}
 /* foto em duotom (marrom + creme), igual ao portfólio, que revela as cores */
-.duo{position:relative;width:100%;aspect-ratio:4/5;margin:14px auto 0;border-radius:999px 999px 6px 6px;overflow:hidden;background:#593A26;cursor:pointer;box-shadow:0 18px 40px rgba(89,58,38,.18)}
-.duo img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.1) brightness(1.05);mix-blend-mode:screen;transform:scale(1.08);transition:filter 2.2s ease,transform 3s var(--ease)}
+.duo{position:relative;width:100%;aspect-ratio:4/5;margin:14px auto 0;border-radius:999px 999px 6px 6px;overflow:hidden;background:#593A26;animation:sobe 1.2s var(--ease) .3s both;box-shadow:0 18px 40px rgba(89,58,38,.18)}
+.duo img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.1) brightness(1.05);mix-blend-mode:screen;transform:scale(1.08);animation:aproxima 4s var(--ease) .3s both}
+@keyframes aproxima{to{transform:scale(1)}}
 .duo::after{content:"";position:absolute;inset:0;background:#FDF5E7;mix-blend-mode:multiply;transition:opacity 2.2s ease;pointer-events:none}
 .duo.cor img{filter:none;mix-blend-mode:normal;transform:scale(1)}
 .duo.cor::after{opacity:0}
@@ -95,7 +96,7 @@ body.enviado form{display:none}
   <header class="hero">
     <div class="topo"><span>Anny & Irad</span><span class="linha"></span><span>2026</span></div>
     <p class="eyebrow">a espera mais doce do ano</p>
-    <figure class="duo" id="duo" title="Toque para ver as cores"><img src="foto.jpg" alt="Mãos segurando um par de sapatinhos rosa em frente à barriga"></figure>
+    <figure class="duo" id="duo"><img src="foto.jpg" alt="Mãos segurando um par de sapatinhos rosa em frente à barriga"></figure>
     <h1>Serena</h1>
     <p class="breve">chega em breve</p>
     <div class="pills"><span class="pill fill">Maternidade Brasília</span><span class="pill">Sudoeste</span></div>
@@ -160,9 +161,7 @@ const URL = 'https://xvlcbqyjzomzfnewuqpi.supabase.co';
 const KEY = 'sb_publishable_URgO2MUXJiGiKP8woJP5hQ_KQwXRKE4';
 const $ = s => document.querySelector(s);
 let pessoas = 1;
-// a foto abre em duotom e ganha cor sozinha; tocar alterna
-setTimeout(() => $('#duo').classList.add('cor'), 1400);
-$('#duo').addEventListener('click', () => $('#duo').classList.toggle('cor'));
+// a foto fica em duotom (marrom + creme), como no portfólio
 function camposAcomp() {
   const box = $('#acomp'), atuais = [...box.querySelectorAll('input')].map(i => i.value);
   box.innerHTML = Array.from({ length: pessoas - 1 }, (_, i) => `<label class="rot" for="ac${i}" style="margin-top:${i ? 10 : 0}px">Acompanhante ${i + 1}: nome e sobrenome</label><input class="campo" id="ac${i}" data-acomp autocomplete="off" placeholder="Nome e sobrenome" value="${(atuais[i] || '').replace(/"/g, '&quot;')}">`).join('');
