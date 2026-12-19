@@ -178,6 +178,7 @@ function metricas(evs, dias) {
     xixi: fr.filter(e => /xixi|ambos/.test(e.fralda)).length / n, coco: fr.filter(e => /coco|ambos/.test(e.fralda)).length / n,
     desconforto: sint.length / n, choroMin: sint.reduce((s, e) => s + (Number(e.minutos) || 0), 0) / n,
     dificeis: mam.filter(e => (e.como || []).some(c => c !== 'tranquila')).length / n,
+    duracao: mam.filter(e => e.minutos).length ? mam.filter(e => e.minutos).reduce((s, e) => s + e.minutos, 0) / mam.filter(e => e.minutos).length : 0,
     ordenhaMl: evs.filter(e => e.tipo === 'ordenha').reduce((s, e) => s + (Number(e.ml) || 0), 0) / n,
   };
 }
@@ -202,6 +203,10 @@ export function insights(agora = Date.now()) {
     if (m.mlMamada && m.mlMamada < ref.mlMamada[0]) out.push({ tom: 'atencao', txt: `Média de ${Math.round(m.mlMamada)} ml por mamada. Para ${id.txt}, a referência aproximada é de ${ref.mlMamada[0]} a ${ref.mlMamada[1]} ml. Observe fraldas e disposição dela.` });
     const dif = evs.filter(e => e.tipo === 'mamada' && (e.como || []).includes('demorou')).length;
     if (dif >= 2) out.push({ tom: 'atencao', txt: `Ela demorou para pegar em ${dif} mamadas. Ajuda: oferecer antes do choro forte (sinais de fome: levar a mão à boca, procurar com a boca), bico de fluxo lento, pausas para arrotar e posição mais sentadinha.` });
+    const mamd = evs.filter(e => e.tipo === 'mamada' && e.metodo !== 'peito' && e.minutos);
+    if (mamd.length >= 2) { const med = mamd.reduce((a2, e) => a2 + e.minutos, 0) / mamd.length; if (med > 30) out.push({ tom: 'atencao', txt: `A mamadeira está levando em média ${Math.round(med)} minutos. O ideal costuma ser entre 15 e 30: mais que isso pode indicar bico lento demais, cansaço ou dificuldade de sucção. Vale mostrar para a pediatra.` }); else if (med < 8) out.push({ tom: 'atencao', txt: `A mamadeira está acabando em média em ${Math.round(med)} minutos. Muito rápido pode trazer gases e golfadas: experimente bico de fluxo mais lento e pausas para arrotar.` }); else out.push({ tom: 'ok', txt: `Mamadeira em média em ${Math.round(med)} minutos, um bom ritmo.` }); }
+    const pt = evs.filter(e => e.tipo === 'mamada' && e.metodo === 'peito' && (e.minE != null || e.minD != null));
+    if (pt.length) { const E = pt.reduce((a2, e) => a2 + (e.minE || 0), 0), D = pt.reduce((a2, e) => a2 + (e.minD || 0), 0); if (E + D && Math.abs(E - D) / (E + D) > 0.35) out.push({ tom: 'info', txt: `No peito, o ${E > D ? 'esquerdo' : 'direito'} está sendo bem mais usado (${E} min esquerdo, ${D} min direito). Comece pelo outro lado na próxima: o app já sugere.` }); }
     const tempo = evs.filter(e => e.tipo === 'mamada' && e.minutos).map(e => e.minutos);
     if (tempo.length && tempo.reduce((a, b) => a + b, 0) / tempo.length > 40) out.push({ tom: 'atencao', txt: `As mamadas estão levando em média ${Math.round(tempo.reduce((a, b) => a + b, 0) / tempo.length)} minutos. Mamadas muito longas cansam o bebê; vale conversar com a pediatra sobre o bico e o fluxo.` });
   }

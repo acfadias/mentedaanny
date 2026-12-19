@@ -12,7 +12,7 @@ import * as E from './entregas.js';
 import * as C from './compras.js';
 import { montarDia, planoTcc, remarcarTcc, segunda, TCC_BLOCOS, janelaParaAdiantar, adiantarTcc, pendenciasSemana } from './dia.js';
 
-const VERSAO = '33'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
+const VERSAO = '34'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const ICO_CORACAO = on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
@@ -206,6 +206,7 @@ function telaHoje() {
       <div class="c-5">${cardFrase(fraseExtra, anel(p, 112))}</div>
     </div>
     ${atalhos(dia)}
+    ${MAM ? `<div style="margin-bottom:clamp(14px,2vw,22px)">${cardMamadaAtiva()}</div>` : ''}
     ${cardSerenaHoje()}
     ${cardEntregas()}
     ${(() => { const c = A.cache(), l = S.get('agendas', {}); const erro = c.erros?.geral || Object.entries(c.erros || {}).filter(([k]) => !A.enviados(k)).map(([, v]) => v)[0]; return (l.pessoal || l.trabalho) && erro ? `<a class="banner" href="#ajustes" style="text-decoration:none;margin-top:0">Suas agendas não estão aparecendo: ${esc(erro)} <b>Ver em Ajustes →</b></a>` : ''; })()}
@@ -837,7 +838,7 @@ function atalhosSerena(t) {
 function botoesSerena() {
   const e = SR.estado();
   return `<div class="sr-acoes">
-    <button class="sr-b rose" data-act="sr-mamada"><b>Mamada</b><span>ml e horário</span></button>
+    <button class="sr-b rose" data-act="sr-mamada"><b>${MAM ? 'Mamando' : 'Mamada'}</b><span>${MAM ? (MAM.metodo === 'peito' ? 'no peito' : 'mamadeira') + ' · em andamento' : 'peito ou mamadeira'}</span></button>
     <button class="sr-b" data-act="sr-ordenha"><b>Ordenha</b><span>timer guiado</span></button>
     <button class="sr-b ${e.dormindo ? 'on' : ''}" data-act="sr-sono"><b>${e.dormindo ? 'Acordou' : 'Dormiu'}</b><span>${e.dormindo ? `dormindo há ${SR.dur(Date.now() - e.dormindo.ini)}` : 'começar soninho'}</span></button>
     <button class="sr-b" data-act="sr-fralda" data-v="xixi"><b>Xixi</b><span>fralda</span></button>
@@ -925,6 +926,71 @@ function dlgOrdenhaManual() {
     toast(`Ordenha registrada${e + d ? ': ' + (e + d) + ' ml' : ''}.`);
   });
 }
+
+// ---- timer de mamada (peito: um por lado; mamadeira: com pausas para arrotar) ----
+let MAM = null; // { metodo, ini, ativo: 'E'|'D'|'M'|null, seg: {E,D,M}, desde }
+try { MAM = JSON.parse(localStorage.getItem('mda:mamada-ativa') || 'null'); } catch {}
+const salvarMam = () => { try { localStorage.setItem('mda:mamada-ativa', JSON.stringify(MAM)); } catch {} };
+const mamSeg = k => (MAM.seg[k] || 0) + (MAM.ativo === k && MAM.desde ? (Date.now() - MAM.desde) / 1000 : 0);
+const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function mamTrocar(k, contarPausa = true) { // liga o cronômetro k (ou pausa, se k for null)
+  if (MAM.ativo && MAM.desde) MAM.seg[MAM.ativo] = mamSeg(MAM.ativo);
+  if (MAM.ativo === 'M' && k === null && contarPausa) MAM.pausas = (MAM.pausas || 0) + 1;
+  MAM.ativo = k; MAM.desde = k ? Date.now() : null; salvarMam();
+}
+function ladoSugerido() { const u = SR.ultimos(2).filter(e => e.tipo === 'mamada' && e.metodo === 'peito').pop(); if (!u) return 'E'; const ult = u.ultimoLado || (u.lado === 'Direito' ? 'D' : 'E'); return ult === 'E' ? 'D' : 'E'; }
+function cardMamadaAtiva() {
+  if (!MAM) return '';
+  const peito = MAM.metodo === 'peito', total = peito ? mamSeg('E') + mamSeg('D') : mamSeg('M');
+  return `<section class="card mam-ativa">
+    <div class="mam-topo"><div><p class="eyebrow">${peito ? 'Mamando no peito' : 'Mamadeira'} · desde ${SR.hm(MAM.ini)}</p><b class="mam-total" id="mam-total">${mmss(total)}</b></div>
+      <button class="x" data-act="mam-cancelar" title="Cancelar">×</button></div>
+    ${peito ? `<div class="mam-lados">${['E', 'D'].map(k => `<button class="mam-lado ${MAM.ativo === k ? 'on' : ''}" data-act="mam-lado" data-v="${k}"><span>${k === 'E' ? 'Esquerdo' : 'Direito'}</span><b id="mam-${k}">${mmss(mamSeg(k))}</b><small>${MAM.ativo === k ? 'mamando · toque para pausar' : 'toque para começar'}</small></button>`).join('')}</div>`
+      : `<div class="mam-lados"><button class="mam-lado ${MAM.ativo === 'M' ? 'on' : ''}" data-act="mam-mamadeira"><span>${MAM.ativo === 'M' ? 'Mamando' : 'Pausada'}</span><b id="mam-M">${mmss(mamSeg('M'))}</b><small>${MAM.ativo === 'M' ? 'toque para pausar (arroto)' : 'toque para continuar'}</small></button>
+        <div class="mam-info"><span>Pausas para arrotar</span><b>${MAM.pausas || 0}</b></div></div>`}
+    <button class="btn" data-act="mam-fim" style="width:100%;margin-top:12px">Terminar mamada</button></section>`;
+}
+setInterval(() => {
+  if (!MAM) return;
+  const peito = MAM.metodo === 'peito', t = $('#mam-total');
+  if (t) t.textContent = mmss(peito ? mamSeg('E') + mamSeg('D') : mamSeg('M'));
+  for (const k of ['E', 'D', 'M']) { const el = $('#mam-' + k); if (el) el.textContent = mmss(mamSeg(k)); }
+}, 1000);
+function dlgEscolherMamada() {
+  if (MAM) { location.hash = '#serena'; return; }
+  let d = document.getElementById('dlg-sr'); if (!d) { d = document.createElement('dialog'); d.id = 'dlg-sr'; document.body.appendChild(d); }
+  const lado = ladoSugerido();
+  d.innerHTML = `<form class="form" method="dialog"><h2 class="serif" style="font-size:28px;margin:0">Mamada</h2>
+    <div class="mam-escolha"><button class="sr-b rose" value="mamadeira"><b>Mamadeira</b><span>timer com pausas para arrotar</span></button>
+      <button class="sr-b" value="peito"><b>Peito</b><span>timer por lado · comece pelo ${lado === 'E' ? 'esquerdo' : 'direito'}</span></button></div>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn ghost sm" value="manual">Registrar sem timer</button><button class="btn ghost sm" value="cancelar" formnovalidate>Cancelar</button></div></form>`;
+  d.onclose = () => {
+    const v = d.returnValue;
+    if (v === 'mamadeira') { MAM = { metodo: 'mamadeira', ini: Date.now(), seg: {}, ativo: 'M', desde: Date.now(), pausas: 0 }; salvarMam(); toast('Mamadeira começou. Toque no cronômetro para pausar e arrotar.'); if (rota !== 'serena') location.hash = '#serena'; else render(); }
+    if (v === 'peito') { MAM = { metodo: 'peito', ini: Date.now(), seg: {}, ativo: lado, desde: Date.now(), ultimoLado: lado }; salvarMam(); toast(`Começou no ${lado === 'E' ? 'esquerdo' : 'direito'}. Toque no outro lado para trocar.`); if (rota !== 'serena') location.hash = '#serena'; else render(); }
+    if (v === 'manual') dlgMamada();
+  };
+  d.returnValue = ''; d.showModal();
+}
+function dlgFimMamada() {
+  mamTrocar(null, false);
+  const peito = MAM.metodo === 'peito', ult = SR.estado().ult;
+  const minE = Math.round(mamSeg('E') / 60), minD = Math.round(mamSeg('D') / 60), minM = Math.round(mamSeg('M') / 60);
+  dlg(`<h2 class="serif" style="font-size:28px;margin:0">Mamada concluída</h2>
+    <p class="note" style="margin:0">${peito ? `Esquerdo ${minE} min · Direito ${minD} min · total ${minE + minD} min` : `Mamadeira: ${minM} min mamando · ${MAM.pausas || 0} pausas`}</p>
+    ${peito ? '' : `<div class="chips" style="margin:0">${[['materno', 'Leite materno'], ['formula', 'Fórmula'], ['misto', 'Misto']].map(([k, v]) => `<label class="chip"><input type="radio" name="leite" value="${k}" class="sr" ${(ult?.leite || 'materno') === k ? 'checked' : ''}>${v}</label>`).join('')}</div>
+    <label class="rot2">Quanto mamou (ml)<div class="row">${[30, 45, 60, 75, 90, 120].map(v => `<button type="button" class="chip" onclick="this.form.ml.value=${v}">${v}</button>`).join('')}<input name="ml" class="mini n" inputmode="decimal" placeholder="ml" style="width:80px"></div></label>`}
+    <div class="rot2">Como foi<div class="chips" style="margin:2px 0 0">${Object.entries(SR.COMO_MAMOU).map(([k, v]) => `<label class="chip"><input type="checkbox" name="como" value="${k}" class="sr">${v}</label>`).join('')}</div></div>
+    <input name="obs" class="mini" placeholder="Observação">`, fd => {
+    const ev = { tipo: 'mamada', ini: MAM.ini, fim: Date.now(), metodo: MAM.metodo, como: fd.getAll('como'), obs: fd.get('obs') || null, comTimer: true };
+    if (peito) Object.assign(ev, { leite: 'materno', minE, minD, minutos: minE + minD, lado: minE && minD ? 'Os dois' : minD ? 'Direito' : 'Esquerdo', ultimoLado: MAM.ultimoLado || (minD > 0 && (MAM.seg.D || 0) ? 'D' : 'E') });
+    else Object.assign(ev, { leite: fd.get('leite'), ml: num(fd.get('ml') || '') || null, minutos: minM, pausas: MAM.pausas || 0 });
+    SR.salvarEvento(ev); MAM = null; salvarMam();
+    const p = SR.perfil(); toast(`Mamada salva. Próxima entre ${SR.hm(ev.ini + p.intervaloMin * 60000)} e ${SR.hm(ev.ini + p.intervaloMax * 60000)}.`, 5000); render();
+  });
+  const d = document.getElementById('dlg-sr'), antes = d.onclose; d.onclose = () => { antes(); if (d.returnValue !== 'ok' && MAM) { toast('A mamada continua pausada. Toque em continuar ou termine.'); render(); } };
+}
+
 function dlgSintoma() {
   dlg(`<h2 class="serif" style="font-size:28px;margin:0">Choro e desconforto</h2>
     <div class="rot2">O que ela teve<div class="chips" style="margin:2px 0 0">${Object.entries(SR.SINTOMAS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="tags" value="${k}" class="sr">${v}</label>`).join('')}</div></div>
@@ -964,7 +1030,7 @@ function dlgPerfil() {
 
 const ROTULO = { sintoma: 'Desconforto', mamada: 'Mamada', ordenha: 'Ordenha', sono: 'Soninho', fralda: 'Fralda', banho: 'Banho', remedio: 'Remédio', nota: 'Anotação' };
 function linhaEvento(e) {
-  const det = e.tipo === 'mamada' ? [e.ml ? `${e.ml} ml` : '', e.metodo === 'peito' ? `peito${e.lado ? ' ' + e.lado.toLowerCase() : ''}${e.minutos ? ' ' + e.minutos + ' min' : ''}` : '', e.leite === 'formula' ? 'fórmula' : e.leite === 'misto' ? 'misto' : 'leite materno', e.minutos && e.metodo !== 'peito' ? e.minutos + ' min' : '', ...(e.como || []).filter(c => c !== 'tranquila').map(c => SR.COMO_MAMOU[c].toLowerCase()), e.obs || ''].filter(Boolean).join(' · ')
+  const det = e.tipo === 'mamada' ? [e.ml ? `${e.ml} ml` : '', e.metodo === 'peito' ? (e.minE != null || e.minD != null ? `peito: E ${e.minE || 0} min · D ${e.minD || 0} min` : `peito${e.lado ? ' ' + e.lado.toLowerCase() : ''}${e.minutos ? ' ' + e.minutos + ' min' : ''}`) : 'mamadeira', e.pausas ? `${e.pausas} ${e.pausas > 1 ? "pausas" : "pausa"}` : '', e.leite === 'formula' ? 'fórmula' : e.leite === 'misto' ? 'misto' : 'leite materno', e.minutos && e.metodo !== 'peito' ? e.minutos + ' min' : '', ...(e.como || []).filter(c => c !== 'tranquila').map(c => SR.COMO_MAMOU[c].toLowerCase()), e.obs || ''].filter(Boolean).join(' · ')
     : e.tipo === 'sintoma' ? [(e.tags || []).map(t => SR.SINTOMAS[t]).join(', '), e.intensidade, e.minutos ? e.minutos + ' min' : '', (e.ajudou || []).length ? 'ajudou: ' + e.ajudou.map(a => SR.AJUDOU[a].toLowerCase()).join(', ') : ''].filter(Boolean).join(' · ')
     : e.tipo === 'ordenha' ? [e.ml ? `${e.ml} ml` : 'sem anotar ml', e.mlE || e.mlD ? `E ${e.mlE || 0} · D ${e.mlD || 0}` : '', e.power ? 'power pumping' : '', e.fim ? SR.dur(e.fim - e.ini) : ''].filter(Boolean).join(' · ')
     : e.tipo === 'sono' ? (e.fim ? `até ${SR.hm(e.fim)} · ${SR.dur(e.fim - e.ini)}` : `dormindo há ${SR.dur(Date.now() - e.ini)}`)
@@ -981,7 +1047,7 @@ let srModo = 'dia';
 function cardEvolucao() {
   const dados = SR.evolucao(srModo), id = SR.idade(), ref = SR.referencia(id.dias);
   const f1 = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
-  const linhas = [['Mamadas por dia', 'mamadas', f1, `${ref.mamadas[0]}–${ref.mamadas[1]}`], ['Leite mamado (ml/dia)', 'ml', v => Math.round(v), ''], ['ml por mamada', 'mlMamada', v => Math.round(v), `${ref.mlMamada[0]}–${ref.mlMamada[1]}`], ['Sono (h/dia)', 'sono', f1, `${ref.sono[0]}–${ref.sono[1]}`], ['Maior soneca (h)', 'maiorSono', f1, ''], ['Fraldas de xixi', 'xixi', f1, `${ref.xixi}+`], ['Cocôs', 'coco', f1, ''], ['Desconfortos', 'desconforto', f1, ''], ['Minutos de choro', 'choroMin', v => Math.round(v), ''], ['Mamadas difíceis', 'dificeis', f1, ''], ['Leite ordenhado (ml/dia)', 'ordenhaMl', v => Math.round(v), '']];
+  const linhas = [['Mamadas por dia', 'mamadas', f1, `${ref.mamadas[0]}–${ref.mamadas[1]}`], ['Leite mamado (ml/dia)', 'ml', v => Math.round(v), ''], ['ml por mamada', 'mlMamada', v => Math.round(v), `${ref.mlMamada[0]}–${ref.mlMamada[1]}`], ['Sono (h/dia)', 'sono', f1, `${ref.sono[0]}–${ref.sono[1]}`], ['Maior soneca (h)', 'maiorSono', f1, ''], ['Fraldas de xixi', 'xixi', f1, `${ref.xixi}+`], ['Cocôs', 'coco', f1, ''], ['Desconfortos', 'desconforto', f1, ''], ['Minutos de choro', 'choroMin', v => Math.round(v), ''], ['Duração da mamada (min)', 'duracao', v => Math.round(v), ''], ['Mamadas difíceis', 'dificeis', f1, ''], ['Leite ordenhado (ml/dia)', 'ordenhaMl', v => Math.round(v), '']];
   return `<section class="card c-12"><h2>Evolução da Serena <span class="fin-abas" style="margin:0">${[['dia', 'Dia a dia'], ['semana', 'Por semana'], ['mes', 'Por mês']].map(([k, v]) => `<button class="${srModo === k ? 'on' : ''}" data-act="sr-modo" data-v="${k}">${v}</button>`).join('')}</span></h2>
     <div class="fin-hist"><table class="evo-tab"><thead><tr><th>${srModo === 'dia' ? 'Dia' : srModo === 'semana' ? 'Semana de vida' : 'Mês de vida'}</th>${dados.map(d => `<th class="${d.atual ? 'sel' : ''}">${d.rot}<br><small>${d.sub}</small></th>`).join('')}<th>Referência</th></tr></thead>
     <tbody>${linhas.map(([rot, k, fmt, refTxt]) => `<tr><th>${rot}</th>${dados.map(d => `<td class="${d.atual ? 'sel' : ''}">${d[k] ? fmt(d[k]) : '—'}</td>`).join('')}<td class="muted">${refTxt}</td></tr>`).join('')}</tbody></table></div>
@@ -1012,6 +1078,7 @@ function telaSerena() {
     </div>
     <div class="grid" style="margin-top:clamp(14px,2vw,22px)">
       <div class="c-7 stack">
+        ${cardMamadaAtiva()}
         ${cardOrdenha()}
         <section class="card"><h2>Últimas 24 horas <small>${evs.length} registros</small></h2><ul class="sr-lista">${evs.map(linhaEvento).join('') || '<li class="empty">Nada registrado ainda. Use os botões acima.</li>'}</ul></section>
       </div>
@@ -1366,7 +1433,11 @@ document.addEventListener('click', e => {
     case 'convite-atualizar': carregarConvite(); break;
     case 'del-rsvp': if (confirm('Apagar esta resposta?')) S.apagarDaTabela('convite', id).then(carregarConvite).catch(e => toast('Não deu: ' + e.message, 4000)); break;
     case 'copiar-lista': { const txt = (CONVITE.lista || []).filter(r => r.resposta === 'visitar').map(r => [r.nome, ...(r.acompanhantes || [])].join(', ') + (r.whatsapp ? ` · ${r.whatsapp}` : '')).join('\n'); navigator.clipboard?.writeText(txt).then(() => toast('Lista copiada.'), () => toast('Não consegui copiar.')); break; }
-    case 'sr-mamada': dlgMamada(); break;
+    case 'sr-mamada': dlgEscolherMamada(); break;
+    case 'mam-lado': { const k = b.dataset.v; if (MAM.ativo === k) mamTrocar(null); else { mamTrocar(k); MAM.ultimoLado = k; salvarMam(); } render(); break; }
+    case 'mam-mamadeira': mamTrocar(MAM.ativo === 'M' ? null : 'M'); render(); break;
+    case 'mam-fim': dlgFimMamada(); break;
+    case 'mam-cancelar': if (confirm('Cancelar esta mamada sem salvar?')) { MAM = null; salvarMam(); render(); } break;
     case 'sr-ordenha': if (rota !== 'serena') location.hash = '#serena'; else $('.ord-ativa, .sr-protos')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break;
     case 'sr-sono': { const e = SR.estado(); if (e.dormindo) { SR.salvarEvento({ ...e.dormindo, fim: Date.now() }); toast(`Acordou. Dormiu ${SR.dur(Date.now() - e.dormindo.ini)}.`); } else { SR.salvarEvento({ tipo: 'sono', ini: Date.now() }); toast('Bom soninho, Serena.'); } break; }
     case 'sr-fralda': SR.salvarEvento({ tipo: 'fralda', ini: Date.now(), fralda: b.dataset.v }); toast(b.dataset.v === 'coco' ? 'Cocô registrado.' : 'Xixi registrado.'); break;

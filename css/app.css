@@ -752,3 +752,20 @@ dialog .row input{min-width:0;border:1px solid var(--line);background:var(--bg);
 .evo-tab tbody th{font-size:13px;padding-right:14px!important}
 .evo-tab td.sel{color:var(--accent);font-weight:600}
 .card h2 .fin-abas button{font-family:var(--text);font-size:13px;padding:6px 12px}
+
+/* timer de mamada */
+.mam-ativa{border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.mam-topo{display:flex;justify-content:space-between;align-items:flex-start}
+.mam-total{display:block;font-family:var(--display);font-weight:400;font-size:54px;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.mam-lados{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mam-lado{border:1.5px solid var(--line);background:var(--bg);border-radius:20px;padding:16px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;transition:all .3s var(--spring)}
+.mam-lado span{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.mam-lado b{font-family:var(--display);font-weight:400;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.mam-lado small{font-size:12px;color:var(--muted)}
+.mam-lado.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.mam-lado.on span,.mam-lado.on small{color:inherit;opacity:.85}
+.mam-lado:active{transform:scale(.96)}
+.mam-info{border:1.5px dashed var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;justify-content:center}
+.mam-info span{font-size:13px;color:var(--muted)}.mam-info b{font-family:var(--display);font-weight:400;font-size:40px}
+.mam-escolha{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mam-escolha .sr-b{padding:18px 14px}
