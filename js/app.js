@@ -12,7 +12,7 @@ import * as E from './entregas.js';
 import * as C from './compras.js';
 import { montarDia, planoTcc, remarcarTcc, segunda, TCC_BLOCOS, janelaParaAdiantar, adiantarTcc, pendenciasSemana } from './dia.js';
 
-const VERSAO = '32'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
+const VERSAO = '33'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const ICO_CORACAO = on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
@@ -842,6 +842,7 @@ function botoesSerena() {
     <button class="sr-b ${e.dormindo ? 'on' : ''}" data-act="sr-sono"><b>${e.dormindo ? 'Acordou' : 'Dormiu'}</b><span>${e.dormindo ? `dormindo há ${SR.dur(Date.now() - e.dormindo.ini)}` : 'começar soninho'}</span></button>
     <button class="sr-b" data-act="sr-fralda" data-v="xixi"><b>Xixi</b><span>fralda</span></button>
     <button class="sr-b" data-act="sr-fralda" data-v="coco"><b>Cocô</b><span>fralda</span></button>
+    <button class="sr-b" data-act="sr-sintoma"><b>Choro</b><span>gases, cólica</span></button>
     <button class="sr-b" data-act="sr-mais"><b>Mais</b><span>banho, remédio, nota</span></button>
   </div>`;
 }
@@ -906,10 +907,11 @@ function dlgMamada() {
     <div class="chips" style="margin:0">${[['mamadeira', 'Mamadeira'], ['peito', 'Peito']].map(([k, v], i) => `<label class="chip"><input type="radio" name="metodo" value="${k}" class="sr" ${i ? '' : 'checked'}>${v}</label>`).join('')}</div>
     <div class="chips" style="margin:0">${[['materno', 'Leite materno'], ['formula', 'Fórmula'], ['misto', 'Misto']].map(([k, v], i) => `<label class="chip"><input type="radio" name="leite" value="${k}" class="sr" ${(ult?.leite || 'materno') === k ? 'checked' : ''}>${v}</label>`).join('')}</div>
     <label class="rot2">Quanto mamou (ml)<div class="row">${[30, 45, 60, 75, 90, 120].map(v => `<button type="button" class="chip" onclick="this.form.ml.value=${v}">${v}</button>`).join('')}<input name="ml" class="mini n" inputmode="decimal" value="${ult?.ml || ''}" placeholder="ml" style="width:80px"></div></label>
-    <label class="rot2">No peito: lado e minutos<div class="row"><select name="lado" class="mini"><option value="">—</option><option>Esquerdo</option><option>Direito</option><option>Os dois</option></select><input name="minutos" class="mini n" inputmode="numeric" placeholder="min" style="width:70px"></div></label>
+    <div class="row"><label class="rot2">Quanto tempo levou (min) <input name="minutos" class="mini n" inputmode="numeric" placeholder="min" style="width:80px"></label><label class="rot2">No peito: lado <select name="lado" class="mini"><option value="">—</option><option>Esquerdo</option><option>Direito</option><option>Os dois</option></select></label></div>
+    <div class="rot2">Como foi<div class="chips" style="margin:2px 0 0">${Object.entries(SR.COMO_MAMOU).map(([k, v]) => `<label class="chip"><input type="checkbox" name="como" value="${k}" class="sr">${v}</label>`).join('')}</div></div>
     <input name="obs" class="mini" placeholder="Observação (golfou, arrotou, sonolenta…)">`, fd => {
     const ini = deHM(fd.get('hora'));
-    SR.salvarEvento({ tipo: 'mamada', ini, metodo: fd.get('metodo'), leite: fd.get('leite'), ml: num(fd.get('ml') || '') || null, lado: fd.get('lado') || null, minutos: num(fd.get('minutos') || '') || null, obs: fd.get('obs') || null });
+    SR.salvarEvento({ tipo: 'mamada', ini, metodo: fd.get('metodo'), leite: fd.get('leite'), ml: num(fd.get('ml') || '') || null, lado: fd.get('lado') || null, minutos: num(fd.get('minutos') || '') || null, como: fd.getAll('como'), obs: fd.get('obs') || null });
     const p = SR.perfil(); toast(`Mamada registrada. Próxima entre ${SR.hm(ini + p.intervaloMin * 60000)} e ${SR.hm(ini + p.intervaloMax * 60000)}.`, 5000);
   });
 }
@@ -921,6 +923,18 @@ function dlgOrdenhaManual() {
     const ini = deHM(fd.get('ini')), e = num(fd.get('e') || '') || 0, d = num(fd.get('d') || '') || 0;
     SR.salvarEvento({ tipo: 'ordenha', ini, fim: ini + (num(fd.get('dur')) || 20) * 60000, mlE: e || null, mlD: d || null, ml: e + d || null, power: !!fd.get('power') });
     toast(`Ordenha registrada${e + d ? ': ' + (e + d) + ' ml' : ''}.`);
+  });
+}
+function dlgSintoma() {
+  dlg(`<h2 class="serif" style="font-size:28px;margin:0">Choro e desconforto</h2>
+    <div class="rot2">O que ela teve<div class="chips" style="margin:2px 0 0">${Object.entries(SR.SINTOMAS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="tags" value="${k}" class="sr">${v}</label>`).join('')}</div></div>
+    <div class="row"><label class="rot2">Começou <input type="time" name="hora" value="${agoraHM()}" class="mini"></label><label class="rot2">Durou (min) <input name="minutos" class="mini n" inputmode="numeric" style="width:80px"></label>
+      <label class="rot2">Intensidade <select name="int" class="mini"><option value="leve">Leve</option><option value="moderada" selected>Moderada</option><option value="forte">Forte</option></select></label></div>
+    <div class="rot2">O que ajudou<div class="chips" style="margin:2px 0 0">${Object.entries(SR.AJUDOU).map(([k, v]) => `<label class="chip"><input type="checkbox" name="ajudou" value="${k}" class="sr">${v}</label>`).join('')}</div></div>
+    <input name="obs" class="mini" placeholder="Observação">`, fd => {
+    const tags = fd.getAll('tags'); if (!tags.length) { toast('Marque o que ela teve.'); return; }
+    SR.salvarEvento({ tipo: 'sintoma', ini: deHM(fd.get('hora')), tags, minutos: num(fd.get('minutos') || '') || null, intensidade: fd.get('int'), ajudou: fd.getAll('ajudou'), obs: fd.get('obs') || null });
+    toast('Registrado. Força, mamãe: vai passar.');
   });
 }
 function dlgMais() {
@@ -948,9 +962,10 @@ function dlgPerfil() {
   });
 }
 
-const ROTULO = { mamada: 'Mamada', ordenha: 'Ordenha', sono: 'Soninho', fralda: 'Fralda', banho: 'Banho', remedio: 'Remédio', nota: 'Anotação' };
+const ROTULO = { sintoma: 'Desconforto', mamada: 'Mamada', ordenha: 'Ordenha', sono: 'Soninho', fralda: 'Fralda', banho: 'Banho', remedio: 'Remédio', nota: 'Anotação' };
 function linhaEvento(e) {
-  const det = e.tipo === 'mamada' ? [e.ml ? `${e.ml} ml` : '', e.metodo === 'peito' ? `peito${e.lado ? ' ' + e.lado.toLowerCase() : ''}${e.minutos ? ' ' + e.minutos + ' min' : ''}` : '', e.leite === 'formula' ? 'fórmula' : e.leite === 'misto' ? 'misto' : 'leite materno', e.obs || ''].filter(Boolean).join(' · ')
+  const det = e.tipo === 'mamada' ? [e.ml ? `${e.ml} ml` : '', e.metodo === 'peito' ? `peito${e.lado ? ' ' + e.lado.toLowerCase() : ''}${e.minutos ? ' ' + e.minutos + ' min' : ''}` : '', e.leite === 'formula' ? 'fórmula' : e.leite === 'misto' ? 'misto' : 'leite materno', e.minutos && e.metodo !== 'peito' ? e.minutos + ' min' : '', ...(e.como || []).filter(c => c !== 'tranquila').map(c => SR.COMO_MAMOU[c].toLowerCase()), e.obs || ''].filter(Boolean).join(' · ')
+    : e.tipo === 'sintoma' ? [(e.tags || []).map(t => SR.SINTOMAS[t]).join(', '), e.intensidade, e.minutos ? e.minutos + ' min' : '', (e.ajudou || []).length ? 'ajudou: ' + e.ajudou.map(a => SR.AJUDOU[a].toLowerCase()).join(', ') : ''].filter(Boolean).join(' · ')
     : e.tipo === 'ordenha' ? [e.ml ? `${e.ml} ml` : 'sem anotar ml', e.mlE || e.mlD ? `E ${e.mlE || 0} · D ${e.mlD || 0}` : '', e.power ? 'power pumping' : '', e.fim ? SR.dur(e.fim - e.ini) : ''].filter(Boolean).join(' · ')
     : e.tipo === 'sono' ? (e.fim ? `até ${SR.hm(e.fim)} · ${SR.dur(e.fim - e.ini)}` : `dormindo há ${SR.dur(Date.now() - e.ini)}`)
     : e.tipo === 'fralda' ? ({ xixi: 'xixi', coco: 'cocô', ambos: 'xixi e cocô' })[e.fralda] || '' : e.texto || '';
@@ -962,6 +977,16 @@ function barrasSemana(dados, campo, fmt, cls) {
   return `<div class="carga sr-carga">${dados.map(x => `<div class="cg ${ymd(x.d) === ymd(new Date()) ? 'hoje' : ''}" data-tip="${DIAS_CURTO[x.d.getDay()]} ${x.d.getDate()}/${x.d.getMonth() + 1}: ${fmt(x[campo])}"><span>${DIAS_CURTO[x.d.getDay()]}</span><div class="cg-bar"><i class="${cls}" style="height:${Math.round(x[campo] / max * 100)}%"></i></div><b>${x[campo] ? fmt(x[campo]) : '—'}</b></div>`).join('')}</div>`;
 }
 
+let srModo = 'dia';
+function cardEvolucao() {
+  const dados = SR.evolucao(srModo), id = SR.idade(), ref = SR.referencia(id.dias);
+  const f1 = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
+  const linhas = [['Mamadas por dia', 'mamadas', f1, `${ref.mamadas[0]}–${ref.mamadas[1]}`], ['Leite mamado (ml/dia)', 'ml', v => Math.round(v), ''], ['ml por mamada', 'mlMamada', v => Math.round(v), `${ref.mlMamada[0]}–${ref.mlMamada[1]}`], ['Sono (h/dia)', 'sono', f1, `${ref.sono[0]}–${ref.sono[1]}`], ['Maior soneca (h)', 'maiorSono', f1, ''], ['Fraldas de xixi', 'xixi', f1, `${ref.xixi}+`], ['Cocôs', 'coco', f1, ''], ['Desconfortos', 'desconforto', f1, ''], ['Minutos de choro', 'choroMin', v => Math.round(v), ''], ['Mamadas difíceis', 'dificeis', f1, ''], ['Leite ordenhado (ml/dia)', 'ordenhaMl', v => Math.round(v), '']];
+  return `<section class="card c-12"><h2>Evolução da Serena <span class="fin-abas" style="margin:0">${[['dia', 'Dia a dia'], ['semana', 'Por semana'], ['mes', 'Por mês']].map(([k, v]) => `<button class="${srModo === k ? 'on' : ''}" data-act="sr-modo" data-v="${k}">${v}</button>`).join('')}</span></h2>
+    <div class="fin-hist"><table class="evo-tab"><thead><tr><th>${srModo === 'dia' ? 'Dia' : srModo === 'semana' ? 'Semana de vida' : 'Mês de vida'}</th>${dados.map(d => `<th class="${d.atual ? 'sel' : ''}">${d.rot}<br><small>${d.sub}</small></th>`).join('')}<th>Referência</th></tr></thead>
+    <tbody>${linhas.map(([rot, k, fmt, refTxt]) => `<tr><th>${rot}</th>${dados.map(d => `<td class="${d.atual ? 'sel' : ''}">${d[k] ? fmt(d[k]) : '—'}</td>`).join('')}<td class="muted">${refTxt}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin:10px 0 0">${srModo === 'dia' ? 'Valores de cada dia.' : 'Médias por dia, contando só os dias com registros.'} A referência é para a idade de agora (${id.txt}) e serve de guia, não de meta.</p></section>`;
+}
 function telaSerena() {
   const p = SR.perfil(), id = SR.idade(), e = SR.estado(), agora = Date.now();
   const hoje = new Date(), r = SR.resumoDia(hoje), sem = SR.semana(hoje);
@@ -971,9 +996,9 @@ function telaSerena() {
   const marcos = SR.MARCOS.filter(m => !id || m.mes <= id.meses + 1);
   const ultMed = med[med.length - 1];
   return `<div class="view">
-    <div class="hero"><div><p class="eyebrow">${id ? id.txt : 'bem-vinda ao mundo'}</p><h1>Serena<em>.</em></h1></div>
-      <div class="hero-side"><button class="btn ghost sm" data-act="sr-perfil">${p.nasc ? 'Dados da Serena' : 'Cadastrar nascimento'}</button></div></div>
-    ${!p.nasc ? '<div class="banner">Cadastre a data e a hora do nascimento para eu calcular a idade, as vacinas e as consultas.</div>' : ''}
+    <div class="hero"><div><p class="eyebrow">${id.txt} · nasceu em 14/12</p><h1>Serena<em>.</em></h1></div>
+      <div class="hero-side"><button class="btn ghost sm" data-act="sr-perfil">Dados da Serena</button></div></div>
+    
     <div class="grid fin-tiles">
       <div class="card fin-tile ${e.ult && agora > e.proxMin ? 'rose' : ''}"><p class="eyebrow">Próxima mamada</p><b>${e.ult ? (agora > e.proxMin ? 'Agora' : SR.hm(e.proxMin)) : '—'}</b><span>${e.ult ? `janela ${SR.hm(e.proxMin)}–${SR.hm(e.proxMax)} · última há ${SR.dur(agora - e.ult.ini)}` : 'registre a primeira'}</span></div>
       <div class="card fin-tile"><p class="eyebrow">${e.dormindo ? 'Dormindo' : 'Acordada'}</p><b>${e.dormindo ? SR.dur(agora - e.dormindo.ini) : e.acordadaDesde ? SR.dur(agora - e.acordadaDesde) : '—'}</b><span>${e.dormindo ? 'desde ' + SR.hm(e.dormindo.ini) : e.acordadaDesde ? 'desde ' + SR.hm(e.acordadaDesde) : 'registre o sono'}</span></div>
@@ -981,6 +1006,10 @@ function telaSerena() {
       <div class="card fin-tile ok"><p class="eyebrow">Hoje</p><b>${r.ml} ml</b><span>${r.mamadas} mamadas · ${r.xixi} xixi · ${r.coco} cocô</span></div>
     </div>
     <section class="card" style="margin-top:clamp(14px,2vw,22px)">${botoesSerena()}</section>
+    <div class="grid" style="margin-top:clamp(14px,2vw,22px)">
+      <section class="card c-5 sr-fase">${(() => { const f = SR.faseAtual(id.dias); return `<p class="eyebrow">${id.semanaVida}ª semana de vida · dia ${id.dias}</p><h2 style="margin:4px 0 8px">${f.t}</h2><p style="margin:0;line-height:1.55">${f.d}</p>`; })()}</section>
+      <section class="card line c-7"><h2>Como a Serena está <small>últimas 24 horas</small></h2><ul class="analise">${SR.insights().map(a => `<li class="an-${a.tom}"><span class="an-dot" aria-hidden="true"></span><span>${esc(a.txt)}</span></li>`).join('')}</ul></section>
+    </div>
     <div class="grid" style="margin-top:clamp(14px,2vw,22px)">
       <div class="c-7 stack">
         ${cardOrdenha()}
@@ -996,12 +1025,14 @@ function telaSerena() {
         <section class="card"><h2>Semana <small>leite ordenhado</small></h2>${barrasSemana(sem, 'mlOrdenha', v => v + ' ml', 'b-ord')}</section>
         <section class="card"><h2>Semana <small>horas de sono</small></h2>${barrasSemana(sem, 'sonoH', v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' h', 'b-sono')}</section>
       </div>
+      ${cardEvolucao()}
       <section class="card c-6"><h2>Saúde e consultas <small>${id ? 'pela idade dela' : 'cadastre o nascimento'}</small></h2><ul class="list">${saude.map(x => `<li class="li ${feitos[x.id] ? 'feito' : ''}"><input type="checkbox" class="chk" data-sr-feito="${x.id}" ${feitos[x.id] ? 'checked' : ''}><span class="t">${esc(x.t)}<br><small class="muted">${x.data ? x.data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' · ' : ''}${x.obs || ''}</small></span></li>`).join('')}</ul>
         <p class="note" style="margin:10px 0 0">Calendário do SUS como referência. Confira as datas na caderneta e com a pediatra.</p></section>
       <section class="card line c-6"><h2>Desenvolvimento</h2>
         ${ultMed || p.peso ? `<p class="note" style="margin-top:0">Ao nascer: ${p.peso ? p.peso + ' g' : '—'}${p.comp ? ' · ' + p.comp + ' cm' : ''}${ultMed ? ` · Última medida (${ultMed.data.slice(8)}/${ultMed.data.slice(5, 7)}): ${ultMed.peso ? ultMed.peso + ' g' : ''}${ultMed.comp ? ' · ' + ultMed.comp + ' cm' : ''}` : ''}</p>` : ''}
         <ul class="list">${marcos.map((m, i) => { const k = 'marco-' + i; return `<li class="li ${feitos[k] ? 'feito' : ''}"><input type="checkbox" class="chk" data-sr-feito="${k}" ${feitos[k] ? 'checked' : ''}><span class="t">${esc(m.t)} <small class="muted">· ${m.mes ? 'por volta de ' + m.mes + (m.mes > 1 ? ' meses' : ' mês') : 'primeiras semanas'}</small></span></li>`; }).join('')}</ul>
         <p class="note" style="margin:10px 0 0">Cada bebê tem o seu tempo. São referências gerais, não prazos.</p></section>
+      <section class="card c-12 sr-alertas"><h2>Quando ligar para a pediatra ou ir ao pronto-socorro</h2><ul class="lista2">${SR.ALERTAS.map(a => `<li>${esc(a)}</li>`).join('')}</ul></section>
       <section class="card c-12"><h2>Estratégia de ordenha</h2><div class="sr-guia">
         <div><h3>Ritmo do dia</h3><ul class="lista2"><li>Ordenhe a cada ${p.ordenhaCada / 60} horas, de preferência logo depois de dar a mamadeira: 8 ordenhas em 24 horas é o alvo.</li><li>Faça uma ordenha de madrugada (entre 1h e 5h), quando a prolactina está mais alta. Evite passar mais de 4 a 5 horas sem ordenhar.</li><li>Cada ordenha comum: 15 a 20 minutos, até 2 minutos depois da última gota.</li></ul></div>
         <div><h3>Power pumping</h3><ul class="lista2"><li>1 vez por dia, sempre no mesmo horário (${p.powerHora}): 20 min de bomba, 10 de descanso, 10 de bomba, 10 de descanso, 10 de bomba.</li><li>Mantenha por 5 a 7 dias e compare o total de leite das 24 horas. O seu método (10-5-10-5-10) também serve nos dias mais cansativos.</li><li>Não faça se tiver mastite ou ducto entupido.</li></ul></div>
@@ -1340,6 +1371,8 @@ document.addEventListener('click', e => {
     case 'sr-sono': { const e = SR.estado(); if (e.dormindo) { SR.salvarEvento({ ...e.dormindo, fim: Date.now() }); toast(`Acordou. Dormiu ${SR.dur(Date.now() - e.dormindo.ini)}.`); } else { SR.salvarEvento({ tipo: 'sono', ini: Date.now() }); toast('Bom soninho, Serena.'); } break; }
     case 'sr-fralda': SR.salvarEvento({ tipo: 'fralda', ini: Date.now(), fralda: b.dataset.v }); toast(b.dataset.v === 'coco' ? 'Cocô registrado.' : 'Xixi registrado.'); break;
     case 'sr-mais': dlgMais(); break;
+    case 'sr-sintoma': dlgSintoma(); break;
+    case 'sr-modo': srModo = b.dataset.v; render(); break;
     case 'sr-perfil': dlgPerfil(); break;
     case 'sr-apagar': if (confirm('Apagar este registro?')) SR.apagarEvento({ id, ini: Number(b.dataset.ini) }); break;
     case 'ord-iniciar': ORD = { proto: b.dataset.v, ini: Date.now(), acum: 0, faseAvisada: 0 }; salvarOrd(); toast('Ordenha iniciada. Comece pela massagem.'); render(); break;
@@ -1528,6 +1561,7 @@ S.onStatus((st) => {
 
 if (!S.get('inicio', null)) S.set('inicio', hojeStr());
 // Serena chegou: licença ligada e faculdade de férias até o fim de janeiro (uma vez só; dá para mudar em Ajustes)
+{ const pf = SR.perfil(); if (!pf.nasc || !pf.nasc.startsWith(SR.NASCIMENTO)) SR.salvarPerfil({ nasc: SR.NASCIMENTO + 'T' + (pf.nasc ? pf.nasc.slice(11, 16) : '00:00') }); }
 if (!S.get('config', {}).fase2027) S.update('config', {}, c => { c.fase2027 = true; if (c.licenca == null) c.licenca = true; if (!c.feriasAte) c.feriasAte = '2027-01-25'; });
 function fecharMais() { $('.mais')?.classList.remove('aberto'); $('#mais-btn')?.setAttribute('aria-expanded', 'false'); }
 $('#mais-btn').addEventListener('click', e => { e.stopPropagation(); const m = $('.mais'); const ab = !m.classList.contains('aberto'); m.classList.toggle('aberto', ab); e.currentTarget.setAttribute('aria-expanded', String(ab)); });

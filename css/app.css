@@ -740,3 +740,15 @@ dialog .row input{min-width:0;border:1px solid var(--line);background:var(--bg);
 .lista2 li::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);margin-top:8px}
 .sr-carga{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .sr-carga .cg b{font-size:11px}
+
+.sr-acoes{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media (max-width:900px){.sr-acoes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:480px){.sr-acoes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.t-sintoma .sr-dot{background:var(--ch-caixas)}
+.sr-fase{background:var(--fg);color:var(--bg)}.sr-fase .eyebrow{color:inherit;opacity:.7}.sr-fase h2{color:var(--bg)}
+.sr-alertas{border:1.5px solid var(--accent)}
+.evo-tab th small{font-weight:400;opacity:.7}
+.evo-tab td{text-align:right;padding:6px 8px!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.evo-tab tbody th{font-size:13px;padding-right:14px!important}
+.evo-tab td.sel{color:var(--accent);font-weight:600}
+.card h2 .fin-abas button{font-family:var(--text);font-size:13px;padding:6px 12px}
