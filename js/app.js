@@ -12,7 +12,7 @@ import * as E from './entregas.js';
 import * as C from './compras.js';
 import { montarDia, planoTcc, remarcarTcc, segunda, TCC_BLOCOS, janelaParaAdiantar, adiantarTcc, pendenciasSemana } from './dia.js';
 
-const VERSAO = '34'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
+const VERSAO = '35'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const ICO_CORACAO = on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
@@ -1159,6 +1159,10 @@ async function importarDoLink(cod) {
     const bin = Uint8Array.from(atob(cod.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
     const obj = JSON.parse(txt);
+    if (obj.serena) { // registros da Serena (ids fixos: abrir o link de novo não duplica)
+      if (confirm(`Importar ${obj.serena.length} registros da Serena?`)) { obj.serena.forEach(e => SR.salvarEvento(e)); toast(`${obj.serena.length} registros importados.`, 4000); }
+      location.hash = '#serena'; return;
+    }
     if (confirm(`Importar ${obj.contas?.length || 0} contas e o histórico da sua planilha?`)) { F.importar(obj); toast('Planilha importada.', 4000); }
   } catch (e) { console.warn(e); toast('Não consegui ler o link de importação.', 4000); }
   location.hash = '#financas';
