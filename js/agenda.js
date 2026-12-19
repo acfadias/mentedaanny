@@ -105,7 +105,8 @@ export function mostrar(tipo, chave) { S.update('ocultos', {}, o => { if (o[tipo
 export function doDia(d) {
   const a = new Date(d); a.setHours(0, 0, 0, 0); const b = addDias(a, 1);
   const oc = ocultos();
-  return [...cache().eventos.filter(e => !enviados(e.fonte)), ...enviadosTodos(), ...doApp(a)].filter(e => !oc.inst[e.id] && !(e.serie && oc.serie[e.serie])).sort((x, y) => x.ini - y.ini).filter(e => e.ini < b.getTime() && e.fim > a.getTime()).map(e => {
+  const licenca = (S.get('config', {}) || {}).licenca !== false;
+  return [...cache().eventos.filter(e => !enviados(e.fonte)), ...enviadosTodos(), ...doApp(a)].filter(e => !oc.inst[e.id] && !(e.serie && oc.serie[e.serie]) && !(licenca && e.fonte === 'trabalho')).sort((x, y) => x.ini - y.ini).filter(e => e.ini < b.getTime() && e.fim > a.getTime()).map(e => {
     const i = new Date(Math.max(e.ini, a.getTime())), f = new Date(Math.min(e.fim, b.getTime()));
     return { ...e, hora: e.diaTodo ? null : hm(i), horaFim: e.diaTodo ? null : (f.getTime() === b.getTime() ? '24:00' : hm(f)) };
   });

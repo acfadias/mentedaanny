@@ -26,6 +26,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="mark" viewBox="0 0 1600 1600"><g fill="currentColor"><path transform="translate(334 1125) scale(1 -1)" d="M559 93V102L548 92V736Q548 808 518.0 846.0Q488 884 432 884Q370 884 339.0 853.0Q308 822 308 782V701Q308 651 273.0 617.0Q238 583 182 583Q143 583 117.5 606.5Q92 630 92 678Q92 731 134.0 781.5Q176 832 258.5 865.0Q341 898 461 898Q625 898 706.5 829.5Q788 761 788 635V116Q788 81 800.0 65.5Q812 50 830 50Q848 50 862.0 61.0Q876 72 880 98Q880 101 881.5 102.5Q883 104 885 104Q887 104 888.5 102.5Q890 101 890 98Q890 79 872.5 52.0Q855 25 816.0 3.5Q777 -18 712 -18Q632 -18 595.5 13.0Q559 44 559 93ZM42 194Q42 303 132.0 369.5Q222 436 418 436Q479 436 518.5 423.5Q558 411 592 393L584 386Q550 402 515.0 411.0Q480 420 436 420Q361 420 320.5 370.0Q280 320 280 229Q280 141 319.0 95.5Q358 50 420 50Q462 50 502.5 69.5Q543 89 570 126L581 120Q537 53 460.5 17.5Q384 -18 296 -18Q183 -18 112.5 41.5Q42 101 42 194Z"/><circle cx="800" cy="1303" r="70"/></g></symbol>
+  <symbol id="i-serena" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M9.5 9.5c.7.8 1.5 1.2 2.5 1.2s1.8-.4 2.5-1.2M10 6.8h.01M14 6.8h.01M6 21c.8-3.5 3.2-5.5 6-5.5s5.2 2 6 5.5"/></g></symbol>
   <symbol id="i-hoje" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></g></symbol>
   <symbol id="i-semana" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></g></symbol>
   <symbol id="i-trabalho" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 13h17"/></g></symbol>
@@ -44,11 +45,12 @@
     <nav class="tabs" aria-label="Seções">
       <a href="#hoje" data-tab="hoje"><svg class="ic"><use href="#i-hoje"/></svg><span>Hoje</span></a>
       <a href="#semana" data-tab="semana"><svg class="ic"><use href="#i-semana"/></svg><span>Semana</span></a>
-      <a href="#trabalho" data-tab="trabalho"><svg class="ic"><use href="#i-trabalho"/></svg><span>Trabalho</span></a>
+      <a href="#serena" data-tab="serena"><svg class="ic"><use href="#i-serena"/></svg><span>Serena</span></a>
       <a href="#financas" data-tab="financas"><svg class="ic"><use href="#i-financas"/></svg><span>Finanças</span></a>
       <div class="mais">
         <button type="button" class="mais-btn" id="mais-btn" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-mais"/></svg><span id="mais-rot">Mais</span><svg class="ic seta" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
         <div class="mais-menu" id="mais-menu" role="menu">
+          <a href="#trabalho" data-tab="trabalho" role="menuitem"><svg class="ic"><use href="#i-trabalho"/></svg><span>Trabalho</span><small>reuniões e tarefas</small></a>
           <a href="#casa" data-tab="casa" role="menuitem"><svg class="ic"><use href="#i-casa"/></svg><span>Casa</span><small>rotina e compras</small></a>
           <a href="#faculdade" data-tab="faculdade" role="menuitem"><svg class="ic"><use href="#i-faculdade"/></svg><span>Faculdade</span><small>TCC e Pomodoro</small></a>
           <a href="#devocional" data-tab="devocional" role="menuitem"><svg class="ic"><use href="#i-devocional"/></svg><span>Devocional</span><small>plano do dia</small></a>

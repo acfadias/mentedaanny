@@ -56,7 +56,18 @@ export function local(k, v) {
 // ---------- Mesclagem de checks ----------
 // Checks de aparelhos diferentes se somam (em vez de um substituir o outro).
 // Desmarcar guarda um "apagado em" em _x, para a remoção também valer nos outros aparelhos.
-const mesclavel = k => /^checks:/.test(k);
+const mesclavel = k => /^checks:|^serena:dia:/.test(k);
+// Para mapas de registros (ex.: dia da Serena): junta por id, vence o registro mais novo (campo t)
+function mesclarRegistros(a = {}, b = {}) {
+  a = a || {}; b = b || {};
+  const x = { ...(a._x || {}) };
+  for (const [id, t] of Object.entries(b._x || {})) x[id] = Math.max(x[id] || 0, t);
+  const out = {};
+  for (const src of [a, b]) for (const [id, v] of Object.entries(src)) if (id !== '_x' && v && (!out[id] || (v.t || 0) > (out[id].t || 0))) out[id] = v;
+  for (const [id, t] of Object.entries(x)) if (out[id] && t >= (out[id].t || 0)) delete out[id];
+  if (Object.keys(x).length) out._x = x;
+  return out;
+}
 export function mesclar(a = {}, b = {}) {
   a = a || {}; b = b || {};
   const x = { ...(a._x || {}) };
@@ -75,7 +86,7 @@ const reenviado = {};
 function receber(chave, valor, t) {
   const loc = rec(chave);
   if (mesclavel(chave) && loc && loc.v && valor) {
-    const m = mesclar(loc.v, valor);
+    const m = /^serena:dia:/.test(chave) ? mesclarRegistros(loc.v, valor) : mesclar(loc.v, valor);
     if (igual(m, loc.v) && loc.t >= t) return false;
     const novo = { v: m, t: Math.max(loc.t, t) };
     mem.set(chave, novo); lsSet('d:' + chave, JSON.stringify(novo));

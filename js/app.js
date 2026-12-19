@@ -4,13 +4,15 @@ import { progresso, saudacao, dataLonga, ymd, deYmd, addDias, minutos, agoraMin,
 import { PLANO, ETAPAS, CURTA, doDia } from './devocional-plano.js';
 import { FRASES, CATEGORIAS, AO_MARCAR, DIA_COMPLETO, DIA_DIFICIL, sortear } from './afirmacoes.js';
 import { confeteEm, festa, toast } from './efeitos.js';
+import * as SR from './serena.js';
+import * as R from './rotina.js';
 import * as A from './agenda.js';
 import * as F from './financas.js';
 import * as E from './entregas.js';
 import * as C from './compras.js';
 import { montarDia, planoTcc, remarcarTcc, segunda, TCC_BLOCOS, janelaParaAdiantar, adiantarTcc, pendenciasSemana } from './dia.js';
 
-const VERSAO = '31'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
+const VERSAO = '32'; // a mesma versão vai em version.json; o app se atualiza sozinho quando ela muda
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const ICO_CORACAO = on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
@@ -204,6 +206,7 @@ function telaHoje() {
       <div class="c-5">${cardFrase(fraseExtra, anel(p, 112))}</div>
     </div>
     ${atalhos(dia)}
+    ${cardSerenaHoje()}
     ${cardEntregas()}
     ${(() => { const c = A.cache(), l = S.get('agendas', {}); const erro = c.erros?.geral || Object.entries(c.erros || {}).filter(([k]) => !A.enviados(k)).map(([, v]) => v)[0]; return (l.pessoal || l.trabalho) && erro ? `<a class="banner" href="#ajustes" style="text-decoration:none;margin-top:0">Suas agendas não estão aparecendo: ${esc(erro)} <b>Ver em Ajustes →</b></a>` : ''; })()}
     <div class="grid">
@@ -356,6 +359,9 @@ function telaAjustes() {
   return `<div class="view">
     <div class="hero"><div><p class="eyebrow">Do seu jeito</p><h1>Ajustes</h1></div></div>
     <div class="grid">
+      <section class="card c-6"><h2>Licença e férias</h2>
+        <div class="set"><div><b>Licença-maternidade</b><p>Esconde o trabalho: aba, rotinas fixas e reuniões da Tutory.</p></div><input type="checkbox" class="switch" data-act="licenca" ${R.emLicenca() ? 'checked' : ''} aria-label="Licença-maternidade"></div>
+        <div class="set"><div><b>Férias da faculdade até</b><p>Esconde TCC, entregas e a aba Faculdade até essa data.</p></div><input type="date" class="mini" data-ferias value="${cfg.feriasAte || ''}"></div></section>
       <section class="card c-6"><h2>Modo Bebê</h2><div class="set"><div><b>${cfg.bebe ? 'Ligado' : 'Desligado'}</b><p>Reduz tudo ao essencial: devocional curto, vitamina, água e descanso. Casa pausada, sem acumular.</p></div>
         <input type="checkbox" class="switch" data-act="bebe" ${cfg.bebe ? 'checked' : ''} aria-label="Modo Bebê"></div></section>
       <section class="card c-6"><h2>Tema</h2><div class="chips">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Noturno']].map(([k, v]) => `<button class="chip ${tema === k ? 'on' : ''}" data-act="tema" data-t="${k}">${v}</button>`).join('')}</div>
@@ -582,10 +588,10 @@ function atalhos(dia) {
     <span class="at-ic">${ico(icone)}</span><span class="at-nome">${nome}</span><b class="at-val">${valor}</b><span class="at-sub">${sub}</span>
     ${pct != null ? `<span class="at-bar"><i style="width:${Math.round(pct * 100)}%"></i></span>` : ''}</a>`;
   return `<nav class="atalhos" aria-label="Acesso rápido">
-    ${t('#trabalho', 'trabalho', 'Trabalho', prox ? esc(prox.titulo) : trabEv.length ? 'Reuniões feitas' : 'Sem reuniões', prox ? `${prox.hora} · ${tarefasT} tarefas` : `${tarefasT} tarefas abertas`)}
+    ${R.emLicenca() ? atalhosSerena(t) : t('#trabalho', 'trabalho', 'Trabalho', prox ? esc(prox.titulo) : trabEv.length ? 'Reuniões feitas' : 'Sem reuniões', prox ? `${prox.hora} · ${tarefasT} tarefas` : `${tarefasT} tarefas abertas`)}
     ${t('#financas', 'financas', 'Finanças', venc.length ? `${venc.length} pra pagar` : px ? esc(px.nome) : 'Tudo pago', venc.length ? F.brl(venc.reduce((a, v) => a + (v.valor || 0), 0)) : px ? `dia ${px.dia} · ${F.brl(F.valorNoMes(F.dados(), px, F.mesDe()))}` : 'neste mês', null, venc.length > 0)}
     ${t('#casa', 'casa', 'Casa', casa.length ? `${casaOk} de ${casa.length}` : 'Dia livre', `${compras} na lista de compras`, casa.length ? casaOk / casa.length : null)}
-    ${(() => { const ent = E.pendentes(), urg = ent.filter(x => x.nivel === 'urgente' || x.nivel === 'atrasada');
+    ${R.emFerias() ? '' : (() => { const ent = E.pendentes(), urg = ent.filter(x => x.nivel === 'urgente' || x.nivel === 'atrasada');
       return ent.length ? t('#faculdade', 'faculdade', 'Faculdade', urg.length ? `${urg.length} entrega${urg.length > 1 ? 's' : ''} já` : `${ent.length} entrega${ent.length > 1 ? 's' : ''}`, `${esc(ent[0].titulo)} · ${E.quando(ent[0]).toLowerCase()}`, null, urg.length > 0)
         : t('#faculdade', 'faculdade', 'TCC', `${tccOk} de ${TCC_BLOCOS}h`, tccHoje ? `hoje às ${tccHoje.hora}` : 'nenhum bloco hoje', tccOk / TCC_BLOCOS); })()}
     ${t('#devocional', 'devocional', 'Devocional', devo ? 'Feito' : 'Pendente', plDia ? esc(plDia.foco) : 'plano do dia')}
@@ -816,7 +822,215 @@ function telaConvite() {
       <section class="card line c-5"><h2>Guardam o abraço</h2><ul class="list">${depois.map(item).join('') || '<li class="empty">Ninguém ainda.</li>'}</ul></section>
     </div></div>`;
 }
-const TELAS = { hoje: telaHoje, convite: telaConvite, semana: telaSemana, financas: telaFinancas, casa: telaCasa, faculdade: telaFaculdade, trabalho: telaTrabalho, devocional: telaDevocional, frases: telaFrases, ajustes: telaAjustes, geladeira: telaGeladeira };
+// ================= SERENA =================
+const HORA_MS = 3600000;
+function atalhosSerena(t) {
+  const e = SR.estado(), agora = Date.now();
+  const prox = e.proxMin;
+  const mam = !e.ult ? t('#serena', 'serena', 'Serena · mamada', 'Registre a 1ª', 'toque para abrir')
+    : t('#serena', 'serena', 'Próxima mamada', prox > agora ? `em ${SR.dur(prox - agora)}` : 'Agora', `última ${SR.hm(e.ult.ini)}${e.ult.ml ? ' · ' + e.ult.ml + ' ml' : ''}`, null, prox <= agora);
+  const sono = e.dormindo ? t('#serena', 'serena', 'Sono', `dormindo há ${SR.dur(agora - e.dormindo.ini)}`, `desde ${SR.hm(e.dormindo.ini)}`)
+    : t('#serena', 'serena', 'Ordenha', e.proxOrd ? (e.proxOrd > agora ? `em ${SR.dur(e.proxOrd - agora)}` : 'Agora') : 'Registre a 1ª', e.ultOrd ? `última ${SR.hm(e.ultOrd.ini)}${e.ultOrd.ml ? ' · ' + e.ultOrd.ml + ' ml' : ''}` : 'power pumping', null, !!e.proxOrd && e.proxOrd <= agora);
+  return mam + sono;
+}
+
+function botoesSerena() {
+  const e = SR.estado();
+  return `<div class="sr-acoes">
+    <button class="sr-b rose" data-act="sr-mamada"><b>Mamada</b><span>ml e horário</span></button>
+    <button class="sr-b" data-act="sr-ordenha"><b>Ordenha</b><span>timer guiado</span></button>
+    <button class="sr-b ${e.dormindo ? 'on' : ''}" data-act="sr-sono"><b>${e.dormindo ? 'Acordou' : 'Dormiu'}</b><span>${e.dormindo ? `dormindo há ${SR.dur(Date.now() - e.dormindo.ini)}` : 'começar soninho'}</span></button>
+    <button class="sr-b" data-act="sr-fralda" data-v="xixi"><b>Xixi</b><span>fralda</span></button>
+    <button class="sr-b" data-act="sr-fralda" data-v="coco"><b>Cocô</b><span>fralda</span></button>
+    <button class="sr-b" data-act="sr-mais"><b>Mais</b><span>banho, remédio, nota</span></button>
+  </div>`;
+}
+
+function cardSerenaHoje() {
+  if (!R.emLicenca()) return '';
+  const e = SR.estado(), agora = Date.now(), id = SR.idade();
+  const janela = e.ult ? `${SR.hm(e.proxMin)}–${SR.hm(e.proxMax)}` : '—';
+  const atrasada = e.ult && agora > e.proxMin;
+  return `<section class="card sr-hoje ${atrasada ? 'alerta' : ''}">
+    <div class="sr-hoje-topo"><div><p class="eyebrow">Serena${id ? ' · ' + id.txt : ''}</p>
+      <div class="big">${!e.ult ? 'Registre a primeira mamada' : atrasada ? `Hora de mamar (janela ${janela})` : `Próxima mamada entre ${janela}`}</div>
+      <p class="muted" style="margin:4px 0 0;font-size:14px">${e.ult ? `Última: ${SR.hm(e.ult.ini)}${e.ult.ml ? ' · ' + e.ult.ml + ' ml' : ''} · há ${SR.dur(agora - e.ult.ini)}` : ''}${e.proxOrd ? ` · Ordenha ${e.proxOrd > agora ? 'às ' + SR.hm(e.proxOrd) : 'agora'}` : ''}</p></div>
+      <a class="btn ghost sm" href="#serena">Abrir</a></div>
+    ${botoesSerena()}</section>`;
+}
+
+// ---- timer de ordenha ----
+let ORD = null; // { proto, nome, ini, pausadoEm, acum }
+try { ORD = JSON.parse(localStorage.getItem('mda:ordenha-ativa') || 'null'); } catch {}
+const salvarOrd = () => { try { localStorage.setItem('mda:ordenha-ativa', JSON.stringify(ORD)); } catch {} };
+const PROTOS = { power: { nome: 'Power pumping (1 hora)', fases: SR.POWER }, seu: { nome: 'Seu método', fases: SR.SEU_METODO }, simples: { nome: 'Ordenha simples', fases: SR.SIMPLES } };
+function ordDecorrido() { if (!ORD) return 0; return (ORD.acum || 0) + (ORD.pausadoEm ? 0 : (Date.now() - ORD.ini) / 1000); }
+function ordFase() {
+  const fases = PROTOS[ORD.proto].fases, s = ordDecorrido(); let acc = 0;
+  for (let i = 0; i < fases.length; i++) { const f = fases[i].min * 60; if (s < acc + f) return { i, f: fases[i], resta: acc + f - s, total: fases.reduce((a, x) => a + x.min * 60, 0), s }; acc += f; }
+  return { i: fases.length, fim: true, total: acc, s };
+}
+function cardOrdenha() {
+  if (!ORD) return `<section class="card line"><h2>Ordenha <small>escolha o jeito de hoje</small></h2>
+    <div class="sr-protos">${Object.entries(PROTOS).map(([k, p]) => `<button class="sr-proto" data-act="ord-iniciar" data-v="${k}"><b>${p.nome}</b><span>${p.fases.map(f => `${f.t.toLowerCase()} ${f.min}`).join(' · ')}</span></button>`).join('')}</div>
+    <button class="btn ghost sm" data-act="ord-manual" style="margin-top:10px">Registrar ordenha sem timer</button></section>`;
+  const fz = ordFase(), fases = PROTOS[ORD.proto].fases;
+  return `<section class="card ord-ativa"><h2>${PROTOS[ORD.proto].nome} <small>${SR.dur(fz.s * 1000)} de ${SR.dur(fz.total * 1000)}</small></h2>
+    ${fz.fim ? '<div class="big" style="margin:6px 0 12px">Terminou! Quanto saiu?</div>' : `<div class="ord-fase"><span class="eyebrow">${fz.f.t}</span><b id="ord-clock">${String(Math.floor(fz.resta / 60)).padStart(2, '0')}:${String(Math.floor(fz.resta % 60)).padStart(2, '0')}</b><p>${fz.f.d}</p></div>`}
+    <div class="bar"><i id="ord-bar" style="width:${Math.min(100, fz.s / fz.total * 100)}%"></i></div>
+    <ol class="ord-fases">${fases.map((f, i) => `<li class="${i < fz.i ? 'passou' : i === fz.i ? 'atual' : ''}">${f.t} <small>${f.min} min</small></li>`).join('')}</ol>
+    <form class="row" data-form="ord-fim" style="margin-top:12px"><label class="sr-ml">Esquerdo <input class="mini n" name="e" inputmode="decimal" placeholder="ml"></label><label class="sr-ml">Direito <input class="mini n" name="d" inputmode="decimal" placeholder="ml"></label>
+      <button class="btn sm">Salvar ordenha</button>${fz.fim ? '' : `<button type="button" class="btn ghost sm" data-act="ord-pausa">${ORD.pausadoEm ? 'Continuar' : 'Pausar'}</button>`}<button type="button" class="x" data-act="ord-cancelar" title="Cancelar">×</button></form></section>`;
+}
+setInterval(() => {
+  if (!ORD || ORD.pausadoEm) return;
+  const fz = ordFase(), el = $('#ord-clock');
+  if (ORD.faseAvisada !== fz.i) { if (ORD.faseAvisada != null) { toast(fz.fim ? 'Ordenha concluída. Anote quanto saiu.' : `Agora: ${fz.f.t} (${fz.f.min} min)`, 5000); if ('vibrate' in navigator) navigator.vibrate?.(300); if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') try { new Notification('Ordenha', { body: fz.fim ? 'Concluída! Anote quanto saiu.' : `${fz.f.t}: ${fz.f.min} min`, tag: 'ordenha' }); } catch {} } ORD.faseAvisada = fz.i; salvarOrd(); if (rota === 'serena' || rota === 'hoje') render(); return; }
+  if (el && !fz.fim) { el.textContent = `${String(Math.floor(fz.resta / 60)).padStart(2, '0')}:${String(Math.floor(fz.resta % 60)).padStart(2, '0')}`; const b = $('#ord-bar'); if (b) b.style.width = Math.min(100, fz.s / fz.total * 100) + '%'; }
+}, 1000);
+
+// ---- diálogos ----
+function dlg(html, aoSalvar) {
+  let d = document.getElementById('dlg-sr');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlg-sr'; document.body.appendChild(d); }
+  d.innerHTML = `<form class="form" method="dialog">${html}<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost" value="cancelar" formnovalidate>Cancelar</button><button class="btn" value="ok">Salvar</button></div></form>`;
+  d.onclose = () => { if (d.returnValue === 'ok') aoSalvar(new FormData(d.querySelector('form')), d.querySelector('form')); };
+  d.returnValue = ''; d.showModal();
+}
+const agoraHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const deHM = (hm, base = new Date()) => { const [h, m] = hm.split(':').map(Number); const d = new Date(base); d.setHours(h, m, 0, 0); if (d.getTime() - Date.now() > 3 * HORA_MS) d.setDate(d.getDate() - 1); return d.getTime(); };
+function dlgMamada() {
+  const ult = SR.estado().ult;
+  dlg(`<h2 class="serif" style="font-size:28px;margin:0">Mamada</h2>
+    <div class="row"><label class="rot2">Horário <input type="time" name="hora" value="${agoraHM()}" class="mini"></label></div>
+    <div class="chips" style="margin:0">${[['mamadeira', 'Mamadeira'], ['peito', 'Peito']].map(([k, v], i) => `<label class="chip"><input type="radio" name="metodo" value="${k}" class="sr" ${i ? '' : 'checked'}>${v}</label>`).join('')}</div>
+    <div class="chips" style="margin:0">${[['materno', 'Leite materno'], ['formula', 'Fórmula'], ['misto', 'Misto']].map(([k, v], i) => `<label class="chip"><input type="radio" name="leite" value="${k}" class="sr" ${(ult?.leite || 'materno') === k ? 'checked' : ''}>${v}</label>`).join('')}</div>
+    <label class="rot2">Quanto mamou (ml)<div class="row">${[30, 45, 60, 75, 90, 120].map(v => `<button type="button" class="chip" onclick="this.form.ml.value=${v}">${v}</button>`).join('')}<input name="ml" class="mini n" inputmode="decimal" value="${ult?.ml || ''}" placeholder="ml" style="width:80px"></div></label>
+    <label class="rot2">No peito: lado e minutos<div class="row"><select name="lado" class="mini"><option value="">—</option><option>Esquerdo</option><option>Direito</option><option>Os dois</option></select><input name="minutos" class="mini n" inputmode="numeric" placeholder="min" style="width:70px"></div></label>
+    <input name="obs" class="mini" placeholder="Observação (golfou, arrotou, sonolenta…)">`, fd => {
+    const ini = deHM(fd.get('hora'));
+    SR.salvarEvento({ tipo: 'mamada', ini, metodo: fd.get('metodo'), leite: fd.get('leite'), ml: num(fd.get('ml') || '') || null, lado: fd.get('lado') || null, minutos: num(fd.get('minutos') || '') || null, obs: fd.get('obs') || null });
+    const p = SR.perfil(); toast(`Mamada registrada. Próxima entre ${SR.hm(ini + p.intervaloMin * 60000)} e ${SR.hm(ini + p.intervaloMax * 60000)}.`, 5000);
+  });
+}
+function dlgOrdenhaManual() {
+  dlg(`<h2 class="serif" style="font-size:28px;margin:0">Ordenha</h2>
+    <div class="row"><label class="rot2">Início <input type="time" name="ini" value="${agoraHM()}" class="mini"></label><label class="rot2">Duração (min) <input name="dur" class="mini n" inputmode="numeric" value="20" style="width:70px"></label></div>
+    <div class="row"><label class="rot2">Esquerdo (ml) <input name="e" class="mini n" inputmode="decimal" style="width:80px"></label><label class="rot2">Direito (ml) <input name="d" class="mini n" inputmode="decimal" style="width:80px"></label></div>
+    <label class="row note" style="cursor:pointer"><input type="checkbox" name="power" class="chk"> Foi power pumping</label>`, fd => {
+    const ini = deHM(fd.get('ini')), e = num(fd.get('e') || '') || 0, d = num(fd.get('d') || '') || 0;
+    SR.salvarEvento({ tipo: 'ordenha', ini, fim: ini + (num(fd.get('dur')) || 20) * 60000, mlE: e || null, mlD: d || null, ml: e + d || null, power: !!fd.get('power') });
+    toast(`Ordenha registrada${e + d ? ': ' + (e + d) + ' ml' : ''}.`);
+  });
+}
+function dlgMais() {
+  dlg(`<h2 class="serif" style="font-size:28px;margin:0">Registrar</h2>
+    <div class="chips" style="margin:0">${[['banho', 'Banho'], ['remedio', 'Remédio / vitamina'], ['medida', 'Peso e altura'], ['nota', 'Anotação'], ['sono', 'Soninho (com horário)']].map(([k, v], i) => `<label class="chip"><input type="radio" name="tipo" value="${k}" class="sr" ${i ? '' : 'checked'}>${v}</label>`).join('')}</div>
+    <div class="row"><label class="rot2">Horário <input type="time" name="hora" value="${agoraHM()}" class="mini"></label><label class="rot2">Até (soninho) <input type="time" name="fim" class="mini"></label></div>
+    <input name="texto" class="mini" placeholder="Qual remédio / anotação">
+    <div class="row"><label class="rot2">Peso (g) <input name="peso" class="mini n" inputmode="numeric" style="width:90px"></label><label class="rot2">Altura (cm) <input name="comp" class="mini n" inputmode="decimal" style="width:80px"></label></div>`, fd => {
+    const tipo = fd.get('tipo'), ini = deHM(fd.get('hora'));
+    if (tipo === 'medida') { SR.addMedida({ data: ymd(new Date(ini)), peso: num(fd.get('peso') || '') || null, comp: num(fd.get('comp') || '') || null }); toast('Medidas salvas.'); return; }
+    if (tipo === 'sono') { const f = fd.get('fim') ? deHM(fd.get('fim')) : null; SR.salvarEvento({ tipo: 'sono', ini, fim: f && f > ini ? f : f ? f + 86400000 : null }); toast('Soninho registrado.'); return; }
+    SR.salvarEvento({ tipo, ini, texto: fd.get('texto') || null }); toast('Registrado.');
+  });
+}
+function dlgPerfil() {
+  const p = SR.perfil();
+  dlg(`<h2 class="serif" style="font-size:28px;margin:0">Dados da Serena</h2>
+    <label class="rot2">Nascimento <input type="datetime-local" name="nasc" value="${p.nasc || ''}" class="mini" required></label>
+    <div class="row"><label class="rot2">Peso ao nascer (g) <input name="peso" class="mini n" inputmode="numeric" value="${p.peso || ''}" style="width:100px"></label><label class="rot2">Altura (cm) <input name="comp" class="mini n" inputmode="decimal" value="${p.comp || ''}" style="width:80px"></label></div>
+    <div class="row"><label class="rot2">Intervalo das mamadas: de <input name="imin" class="mini n" value="${p.intervaloMin / 60}" inputmode="decimal" style="width:60px"></label><label class="rot2">a <input name="imax" class="mini n" value="${p.intervaloMax / 60}" inputmode="decimal" style="width:60px"> horas</label></div>
+    <div class="row"><label class="rot2">Ordenhar a cada <input name="ord" class="mini n" value="${p.ordenhaCada / 60}" inputmode="decimal" style="width:60px"> horas</label><label class="rot2">Power pumping às <input type="time" name="power" value="${p.powerHora}" class="mini"></label></div>
+    <label class="row note" style="cursor:pointer"><input type="checkbox" name="vitD" class="chk" ${p.vitD ? 'checked' : ''}> Lembrar da vitamina D da Serena (se a pediatra indicou)</label>`, fd => {
+    SR.salvarPerfil({ nasc: fd.get('nasc') || null, peso: num(fd.get('peso') || '') || null, comp: num(fd.get('comp') || '') || null, intervaloMin: Math.round((num(fd.get('imin')) || 3.5) * 60), intervaloMax: Math.round((num(fd.get('imax')) || 4) * 60), ordenhaCada: Math.round((num(fd.get('ord')) || 3) * 60), powerHora: fd.get('power') || '07:00', vitD: !!fd.get('vitD') });
+    toast('Dados salvos.');
+  });
+}
+
+const ROTULO = { mamada: 'Mamada', ordenha: 'Ordenha', sono: 'Soninho', fralda: 'Fralda', banho: 'Banho', remedio: 'Remédio', nota: 'Anotação' };
+function linhaEvento(e) {
+  const det = e.tipo === 'mamada' ? [e.ml ? `${e.ml} ml` : '', e.metodo === 'peito' ? `peito${e.lado ? ' ' + e.lado.toLowerCase() : ''}${e.minutos ? ' ' + e.minutos + ' min' : ''}` : '', e.leite === 'formula' ? 'fórmula' : e.leite === 'misto' ? 'misto' : 'leite materno', e.obs || ''].filter(Boolean).join(' · ')
+    : e.tipo === 'ordenha' ? [e.ml ? `${e.ml} ml` : 'sem anotar ml', e.mlE || e.mlD ? `E ${e.mlE || 0} · D ${e.mlD || 0}` : '', e.power ? 'power pumping' : '', e.fim ? SR.dur(e.fim - e.ini) : ''].filter(Boolean).join(' · ')
+    : e.tipo === 'sono' ? (e.fim ? `até ${SR.hm(e.fim)} · ${SR.dur(e.fim - e.ini)}` : `dormindo há ${SR.dur(Date.now() - e.ini)}`)
+    : e.tipo === 'fralda' ? ({ xixi: 'xixi', coco: 'cocô', ambos: 'xixi e cocô' })[e.fralda] || '' : e.texto || '';
+  return `<li class="sr-ev t-${e.tipo}"><time>${SR.hm(e.ini)}</time><span class="sr-dot"></span><div><b>${ROTULO[e.tipo] || e.tipo}</b><small>${esc(det)}</small></div><button class="x" data-act="sr-apagar" data-id="${e.id}" data-ini="${e.ini}" title="Apagar">×</button></li>`;
+}
+
+function barrasSemana(dados, campo, fmt, cls) {
+  const max = Math.max(1, ...dados.map(x => x[campo]));
+  return `<div class="carga sr-carga">${dados.map(x => `<div class="cg ${ymd(x.d) === ymd(new Date()) ? 'hoje' : ''}" data-tip="${DIAS_CURTO[x.d.getDay()]} ${x.d.getDate()}/${x.d.getMonth() + 1}: ${fmt(x[campo])}"><span>${DIAS_CURTO[x.d.getDay()]}</span><div class="cg-bar"><i class="${cls}" style="height:${Math.round(x[campo] / max * 100)}%"></i></div><b>${x[campo] ? fmt(x[campo]) : '—'}</b></div>`).join('')}</div>`;
+}
+
+function telaSerena() {
+  const p = SR.perfil(), id = SR.idade(), e = SR.estado(), agora = Date.now();
+  const hoje = new Date(), r = SR.resumoDia(hoje), sem = SR.semana(hoje);
+  const evs = [...SR.doDia(addDias(hoje, -1)).filter(x => x.ini > agora - 24 * HORA_MS), ...SR.doDia(hoje)].sort((a, b) => b.ini - a.ini);
+  const feitos = SR.feitos(), med = SR.medidas();
+  const saude = SR.AGENDA_SAUDE.map(x => ({ ...x, data: id ? addDias(new Date(id.nasc), x.dias) : null })).filter(x => !feitos[x.id] || (id && x.dias >= id.dias - 7));
+  const marcos = SR.MARCOS.filter(m => !id || m.mes <= id.meses + 1);
+  const ultMed = med[med.length - 1];
+  return `<div class="view">
+    <div class="hero"><div><p class="eyebrow">${id ? id.txt : 'bem-vinda ao mundo'}</p><h1>Serena<em>.</em></h1></div>
+      <div class="hero-side"><button class="btn ghost sm" data-act="sr-perfil">${p.nasc ? 'Dados da Serena' : 'Cadastrar nascimento'}</button></div></div>
+    ${!p.nasc ? '<div class="banner">Cadastre a data e a hora do nascimento para eu calcular a idade, as vacinas e as consultas.</div>' : ''}
+    <div class="grid fin-tiles">
+      <div class="card fin-tile ${e.ult && agora > e.proxMin ? 'rose' : ''}"><p class="eyebrow">Próxima mamada</p><b>${e.ult ? (agora > e.proxMin ? 'Agora' : SR.hm(e.proxMin)) : '—'}</b><span>${e.ult ? `janela ${SR.hm(e.proxMin)}–${SR.hm(e.proxMax)} · última há ${SR.dur(agora - e.ult.ini)}` : 'registre a primeira'}</span></div>
+      <div class="card fin-tile"><p class="eyebrow">${e.dormindo ? 'Dormindo' : 'Acordada'}</p><b>${e.dormindo ? SR.dur(agora - e.dormindo.ini) : e.acordadaDesde ? SR.dur(agora - e.acordadaDesde) : '—'}</b><span>${e.dormindo ? 'desde ' + SR.hm(e.dormindo.ini) : e.acordadaDesde ? 'desde ' + SR.hm(e.acordadaDesde) : 'registre o sono'}</span></div>
+      <div class="card fin-tile ${e.proxOrd && agora > e.proxOrd ? 'rose' : ''}"><p class="eyebrow">Próxima ordenha</p><b>${e.proxOrd ? (agora > e.proxOrd ? 'Agora' : SR.hm(e.proxOrd)) : '—'}</b><span>power pumping às ${p.powerHora}</span></div>
+      <div class="card fin-tile ok"><p class="eyebrow">Hoje</p><b>${r.ml} ml</b><span>${r.mamadas} mamadas · ${r.xixi} xixi · ${r.coco} cocô</span></div>
+    </div>
+    <section class="card" style="margin-top:clamp(14px,2vw,22px)">${botoesSerena()}</section>
+    <div class="grid" style="margin-top:clamp(14px,2vw,22px)">
+      <div class="c-7 stack">
+        ${cardOrdenha()}
+        <section class="card"><h2>Últimas 24 horas <small>${evs.length} registros</small></h2><ul class="sr-lista">${evs.map(linhaEvento).join('') || '<li class="empty">Nada registrado ainda. Use os botões acima.</li>'}</ul></section>
+      </div>
+      <div class="c-5 stack">
+        <section class="card line"><h2>Hoje em números</h2><ul class="sr-num">
+          <li><span>Leite mamado</span><b>${r.ml} ml</b></li><li><span>Mamadas</span><b>${r.mamadas}${r.intervaloMedio ? ` · a cada ${SR.dur(r.intervaloMedio)}` : ''}</b></li>
+          <li><span>Sono</span><b>${r.sonoH.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h</b></li><li><span>Fraldas</span><b>${r.xixi} xixi · ${r.coco} cocô</b></li>
+          <li><span>Ordenhas</span><b>${r.ordenhas}${r.power ? ` (${r.power} power)` : ''} · ${r.mlOrdenha} ml</b></li></ul>
+          <p class="note" style="margin:10px 0 0">Para a produção, o que importa é o total das 24 horas, não uma ordenha só.</p></section>
+        <section class="card"><h2>Semana <small>leite mamado</small></h2>${barrasSemana(sem, 'ml', v => v + ' ml', 'b-mam')}</section>
+        <section class="card"><h2>Semana <small>leite ordenhado</small></h2>${barrasSemana(sem, 'mlOrdenha', v => v + ' ml', 'b-ord')}</section>
+        <section class="card"><h2>Semana <small>horas de sono</small></h2>${barrasSemana(sem, 'sonoH', v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' h', 'b-sono')}</section>
+      </div>
+      <section class="card c-6"><h2>Saúde e consultas <small>${id ? 'pela idade dela' : 'cadastre o nascimento'}</small></h2><ul class="list">${saude.map(x => `<li class="li ${feitos[x.id] ? 'feito' : ''}"><input type="checkbox" class="chk" data-sr-feito="${x.id}" ${feitos[x.id] ? 'checked' : ''}><span class="t">${esc(x.t)}<br><small class="muted">${x.data ? x.data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' · ' : ''}${x.obs || ''}</small></span></li>`).join('')}</ul>
+        <p class="note" style="margin:10px 0 0">Calendário do SUS como referência. Confira as datas na caderneta e com a pediatra.</p></section>
+      <section class="card line c-6"><h2>Desenvolvimento</h2>
+        ${ultMed || p.peso ? `<p class="note" style="margin-top:0">Ao nascer: ${p.peso ? p.peso + ' g' : '—'}${p.comp ? ' · ' + p.comp + ' cm' : ''}${ultMed ? ` · Última medida (${ultMed.data.slice(8)}/${ultMed.data.slice(5, 7)}): ${ultMed.peso ? ultMed.peso + ' g' : ''}${ultMed.comp ? ' · ' + ultMed.comp + ' cm' : ''}` : ''}</p>` : ''}
+        <ul class="list">${marcos.map((m, i) => { const k = 'marco-' + i; return `<li class="li ${feitos[k] ? 'feito' : ''}"><input type="checkbox" class="chk" data-sr-feito="${k}" ${feitos[k] ? 'checked' : ''}><span class="t">${esc(m.t)} <small class="muted">· ${m.mes ? 'por volta de ' + m.mes + (m.mes > 1 ? ' meses' : ' mês') : 'primeiras semanas'}</small></span></li>`; }).join('')}</ul>
+        <p class="note" style="margin:10px 0 0">Cada bebê tem o seu tempo. São referências gerais, não prazos.</p></section>
+      <section class="card c-12"><h2>Estratégia de ordenha</h2><div class="sr-guia">
+        <div><h3>Ritmo do dia</h3><ul class="lista2"><li>Ordenhe a cada ${p.ordenhaCada / 60} horas, de preferência logo depois de dar a mamadeira: 8 ordenhas em 24 horas é o alvo.</li><li>Faça uma ordenha de madrugada (entre 1h e 5h), quando a prolactina está mais alta. Evite passar mais de 4 a 5 horas sem ordenhar.</li><li>Cada ordenha comum: 15 a 20 minutos, até 2 minutos depois da última gota.</li></ul></div>
+        <div><h3>Power pumping</h3><ul class="lista2"><li>1 vez por dia, sempre no mesmo horário (${p.powerHora}): 20 min de bomba, 10 de descanso, 10 de bomba, 10 de descanso, 10 de bomba.</li><li>Mantenha por 5 a 7 dias e compare o total de leite das 24 horas. O seu método (10-5-10-5-10) também serve nos dias mais cansativos.</li><li>Não faça se tiver mastite ou ducto entupido.</li></ul></div>
+        <div><h3>Mais leite, menos dor</h3><ul class="lista2"><li>Massagem antes e compressão do seio durante a bomba ajudam a esvaziar melhor. Termine com ordenha manual.</li><li>Sucção no nível mais alto confortável, nunca no máximo: dor fissura mais o mamilo.</li><li>Confira o tamanho do bocal: o mamilo deve deslizar sem raspar nas laterais.</li><li>Água sempre por perto e coma nas pausas.</li></ul></div>
+        <div><h3>Fissuras e volta ao peito</h3><ul class="lista2"><li>Passe gotas do próprio leite no mamilo e deixe secar ao ar.</li><li>Procure um banco de leite ou consultora de amamentação: elas ajudam na pega para a volta ao peito.</li><li>Febre, vermelhidão ou dor forte no seio: procure a médica.</li></ul></div>
+        <div><h3>Guarda do leite</h3><ul class="lista2"><li>Geladeira: até 12 horas, no fundo, nunca na porta.</li><li>Congelador ou freezer: até 15 dias.</li><li>Descongele na geladeira e não recongele.</li></ul></div>
+      </div><p class="note" style="margin:12px 0 0">Orientações gerais. A sua pediatra e a sua obstetra têm a palavra final, inclusive sobre o intervalo das mamadas.</p></section>
+    </div></div>`;
+}
+
+// ---- lembretes da Serena ----
+const srAvisos = new Set();
+function alertasSerena() {
+  if (!R.emLicenca()) return;
+  const e = SR.estado(), agora = Date.now(), p = SR.perfil();
+  const aviso = (k, msg) => { if (srAvisos.has(k)) return; srAvisos.add(k); toast(msg, 8000); if ('Notification' in window && Notification.permission === 'granted') try { new Notification('Serena', { body: msg, tag: k, icon: 'icons/icon-192.png' }); } catch {} };
+  if (e.ult && !e.dormindoMamada) {
+    if (agora >= e.proxMin - 10 * 60000 && agora < e.proxMin) aviso('m10:' + e.ult.id, `Próxima mamada às ${SR.hm(e.proxMin)}. Prepare a mamadeira.`);
+    if (agora >= e.proxMin && agora < e.proxMax + 30 * 60000) aviso('m0:' + e.ult.id, `Hora da mamada da Serena (janela até ${SR.hm(e.proxMax)}).`);
+  }
+  if (e.proxOrd && agora >= e.proxOrd && agora < e.proxOrd + 60 * 60000 && !ORD) aviso('o:' + (e.ultOrd?.id || ''), 'Hora da ordenha. Água por perto e massagem antes.');
+  const [ph, pm] = p.powerHora.split(':').map(Number), alvo = new Date(); alvo.setHours(ph, pm, 0, 0);
+  const fezPower = SR.doDia(new Date()).some(x => x.tipo === 'ordenha' && x.power);
+  if (!fezPower && agora >= alvo.getTime() && agora < alvo.getTime() + 2 * 3600000) aviso('pw:' + hojeStr(), 'Hora do power pumping de hoje (1 hora).');
+}
+setInterval(alertasSerena, 60000);
+setTimeout(alertasSerena, 3000);
+
+const TELAS = { hoje: telaHoje, serena: telaSerena, convite: telaConvite, semana: telaSemana, financas: telaFinancas, casa: telaCasa, faculdade: telaFaculdade, trabalho: telaTrabalho, devocional: telaDevocional, frases: telaFrases, ajustes: telaAjustes, geladeira: telaGeladeira };
 
 // ---------- Render ----------
 function render(anima = false) {
@@ -862,6 +1076,8 @@ function navegar() {
   const noMais = document.querySelector(`.mais-menu [data-tab="${rota}"]`);
   $('#mais-btn').classList.toggle('on', !!noMais);
   $('#mais-rot').textContent = noMais ? noMais.querySelector('span').textContent : 'Mais';
+  document.querySelectorAll('[data-tab="trabalho"]').forEach(a => a.hidden = R.emLicenca());
+  document.querySelectorAll('[data-tab="faculdade"]').forEach(a => a.hidden = R.emFerias());
   fecharMais();
   render(true);
   scrollTo({ top: 0 });
@@ -898,9 +1114,12 @@ app.addEventListener('change', e => {
   else if (t.dataset.trab) { S.update('trabalho:tarefas', [], l => { const c = l.find(x => x.id === t.dataset.trab); if (c) c.feito = t.checked; }); if (t.checked) { confeteEm(t, 14); toast(sortear(AO_MARCAR)); } }
   else if (t.dataset.compraPreco) { const n = num(t.value); calado = true; S.update('compras', [], l => { const c = l.find(x => x.id === t.dataset.compraPreco); if (c) c.preco = t.value.trim() === '' ? null : n; }); calado = false; }
   else if ('comprasOrc' in t.dataset) { const n = num(t.value); S.set('compras:orcamento', t.value.trim() === '' || n == null ? null : n); }
+  else if (t.dataset.srFeito) { SR.marcar(t.dataset.srFeito, t.checked); if (t.checked) confeteEm(t, 12); }
   else if (t.dataset.compraQtd) { calado = true; S.update('compras', [], l => { const c = l.find(x => x.id === t.dataset.compraQtd); if (c) c.qtd = t.value.trim(); }); calado = false; }
   else if (t.dataset.compraCat) { S.update('compras', [], l => { const c = l.find(x => x.id === t.dataset.compraCat); if (c) c.cat = t.value; }); toast('Categoria trocada.'); }
   else if (t.dataset.compra) { S.update('compras', [], l => { const c = l.find(x => x.id === t.dataset.compra); if (c) c.feito = t.checked; }); if (t.checked) { confeteEm(t, 12); toast('Comprado! ✓'); } }
+  else if (t.dataset.act === 'licenca') { S.update('config', {}, c => { c.licenca = t.checked; }); toast(t.checked ? 'Licença ligada: trabalho fora da tela.' : 'Trabalho de volta.'); }
+  else if ('ferias' in t.dataset) { S.update('config', {}, c => { c.feriasAte = t.value || null; }); toast(t.value ? 'Faculdade pausada até ' + t.value.split('-').reverse().join('/') + '.' : 'Faculdade de volta.'); }
   else if (t.dataset.act === 'bebe') { S.update('config', {}, c => { c.bebe = t.checked; }); toast(t.checked ? 'Modo Bebê ligado. Só o essencial agora.' : 'Modo Bebê desligado. Rotina completa de volta.'); }
 });
 
@@ -950,6 +1169,11 @@ app.addEventListener('submit', async e => {
     if (!/^(https|webcal):\/\/.*google/i.test(v)) { toast('Esse não parece o endereço secreto iCal do Google.', 4000); return; }
     if (/\/public\//.test(v)) { toast('Esse é o endereço público. Use o “Endereço secreto no formato iCal”.', 6000); return; }
     S.update('agendas', {}, l => { l[f.dataset.k] = v; }); toast('Agenda salva. Carregando…'); setTimeout(recarregarAgenda, 1500); return;
+  }
+  if (tipo === 'ord-fim') {
+    const e = num(f.e.value || '') || 0, d = num(f.d.value || '') || 0, dec = ordDecorrido();
+    SR.salvarEvento({ tipo: 'ordenha', ini: Date.now() - dec * 1000, fim: Date.now(), mlE: e || null, mlD: d || null, ml: e + d || null, power: ORD.proto === 'power', protocolo: ORD.proto });
+    ORD = null; salvarOrd(); festa(); toast(`Ordenha salva${e + d ? ': ' + (e + d) + ' ml' : ''}. Cada gota conta.`, 4000); return;
   }
   if (tipo === 'extra-novo') {
     const valor = num(f.valor.value); if (!f.desc.value.trim() || valor == null) return;
@@ -1111,6 +1335,17 @@ document.addEventListener('click', e => {
     case 'convite-atualizar': carregarConvite(); break;
     case 'del-rsvp': if (confirm('Apagar esta resposta?')) S.apagarDaTabela('convite', id).then(carregarConvite).catch(e => toast('Não deu: ' + e.message, 4000)); break;
     case 'copiar-lista': { const txt = (CONVITE.lista || []).filter(r => r.resposta === 'visitar').map(r => [r.nome, ...(r.acompanhantes || [])].join(', ') + (r.whatsapp ? ` · ${r.whatsapp}` : '')).join('\n'); navigator.clipboard?.writeText(txt).then(() => toast('Lista copiada.'), () => toast('Não consegui copiar.')); break; }
+    case 'sr-mamada': dlgMamada(); break;
+    case 'sr-ordenha': if (rota !== 'serena') location.hash = '#serena'; else $('.ord-ativa, .sr-protos')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break;
+    case 'sr-sono': { const e = SR.estado(); if (e.dormindo) { SR.salvarEvento({ ...e.dormindo, fim: Date.now() }); toast(`Acordou. Dormiu ${SR.dur(Date.now() - e.dormindo.ini)}.`); } else { SR.salvarEvento({ tipo: 'sono', ini: Date.now() }); toast('Bom soninho, Serena.'); } break; }
+    case 'sr-fralda': SR.salvarEvento({ tipo: 'fralda', ini: Date.now(), fralda: b.dataset.v }); toast(b.dataset.v === 'coco' ? 'Cocô registrado.' : 'Xixi registrado.'); break;
+    case 'sr-mais': dlgMais(); break;
+    case 'sr-perfil': dlgPerfil(); break;
+    case 'sr-apagar': if (confirm('Apagar este registro?')) SR.apagarEvento({ id, ini: Number(b.dataset.ini) }); break;
+    case 'ord-iniciar': ORD = { proto: b.dataset.v, ini: Date.now(), acum: 0, faseAvisada: 0 }; salvarOrd(); toast('Ordenha iniciada. Comece pela massagem.'); render(); break;
+    case 'ord-pausa': if (ORD.pausadoEm) { ORD.ini = Date.now(); ORD.pausadoEm = null; } else { ORD.acum = ordDecorrido(); ORD.pausadoEm = Date.now(); } salvarOrd(); render(); break;
+    case 'ord-cancelar': if (confirm('Cancelar esta ordenha sem salvar?')) { ORD = null; salvarOrd(); render(); } break;
+    case 'ord-manual': dlgOrdenhaManual(); break;
     case 'novo-comp': dialogoCompromisso(b.dataset.fonte, b.dataset.data); break;
     case 'semana': semanaOffset = b.dataset.v === '0' ? 0 : semanaOffset + Number(b.dataset.v); render(true); break;
     case 'del-comp': if (confirm('Apagar este compromisso?')) S.update('compromissos', [], l => l.filter(c => c.id !== id)); break;
@@ -1278,7 +1513,7 @@ setInterval(() => {
   const digitando = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
   if (hojeStr() !== ultimoDia) { ultimoDia = hojeStr(); devoSel = null; fraseExtra = 0; }
   if (d.getHours() !== ultimaHora) { ultimaHora = d.getHours(); fraseExtra = 0; }
-  if ((rota === 'hoje' || rota === 'geladeira') && !digitando) render();
+  if ((rota === 'hoje' || rota === 'geladeira' || rota === 'serena') && !digitando) render();
 }, 60000);
 
 // ---------- Sincronização ----------
@@ -1292,6 +1527,8 @@ S.onStatus((st) => {
 });
 
 if (!S.get('inicio', null)) S.set('inicio', hojeStr());
+// Serena chegou: licença ligada e faculdade de férias até o fim de janeiro (uma vez só; dá para mudar em Ajustes)
+if (!S.get('config', {}).fase2027) S.update('config', {}, c => { c.fase2027 = true; if (c.licenca == null) c.licenca = true; if (!c.feriasAte) c.feriasAte = '2027-01-25'; });
 function fecharMais() { $('.mais')?.classList.remove('aberto'); $('#mais-btn')?.setAttribute('aria-expanded', 'false'); }
 $('#mais-btn').addEventListener('click', e => { e.stopPropagation(); const m = $('.mais'); const ab = !m.classList.contains('aberto'); m.classList.toggle('aberto', ab); e.currentTarget.setAttribute('aria-expanded', String(ab)); });
 document.addEventListener('click', e => { if (!e.target.closest('.mais')) fecharMais(); });

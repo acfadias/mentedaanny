@@ -2,7 +2,7 @@
 import * as S from './store.js';
 import * as A from './agenda.js';
 import * as F from './financas.js';
-import { itensDoDia, ymd, deYmd, addDias, minutos, agoraMin, pad, feito } from './rotina.js';
+import { itensDoDia, ymd, deYmd, addDias, minutos, agoraMin, pad, feito, emFerias } from './rotina.js';
 
 const hm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const util = d => d.getDay() >= 1 && d.getDay() <= 5;
@@ -111,7 +111,7 @@ export function montarDia(d = new Date(), agora = new Date()) {
   const data = ymd(d);
   const bebe = !!S.get('config', {}).bebe;
   const itens = itensDoDia(d, agora);
-  if (!bebe && util(d)) {
+  if (!bebe && !emFerias() && util(d)) {
     for (const b of planoTcc(d).filter(b => b.data === data)) {
       itens.push({ id: b.id, data, area: 'estudo', titulo: 'TCC — bloco de 1h', hora: b.hora, dur: 60, sub: b.remarcado ? (b.adiantado ? b.remarcado : `Remarcado: ${b.remarcado}`) : '2 Pomodoros de 25 min', link: '#faculdade', feito: feito(data, b.id) });
     }

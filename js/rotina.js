@@ -32,6 +32,10 @@ export const TRABALHO_FIXO = [
 
 export const DEVO_MANHA = '08:00', DEVO_LIMITE = '12:00', DEVO_NOITE = '21:00';
 
+// Licença-maternidade (sem trabalho) e férias da faculdade (até a data de volta)
+export const emLicenca = () => get('config', {}).licenca !== false;
+export const emFerias = () => { const f = get('config', {}).feriasAte; return !!f && ymd(new Date()) < f; };
+
 export const checks = data => get('checks:' + data, {});
 export const feito = (data, id) => !!checks(data)[id];
 
@@ -71,7 +75,7 @@ export function itensDoDia(d = new Date(), agora = new Date()) {
   }
 
   // Rotinas fixas do trabalho (seg a sex)
-  if (!bebe && util(d)) for (const t of TRABALHO_FIXO) itens.push({ id: t.id, area: 'trabalho', fonte: 'trabalho', titulo: t.titulo, hora: t.hora, dur: t.dur, sub: t.sub, fixo: true });
+  if (!bebe && !emLicenca() && util(d)) for (const t of TRABALHO_FIXO) itens.push({ id: t.id, area: 'trabalho', fonte: 'trabalho', titulo: t.titulo, hora: t.hora, dur: t.dur, sub: t.sub, fixo: true });
 
   itens.push({ id: 'vitamina', area: 'saude', titulo: 'Vitamina pré-natal', hora: '20:30', dur: 5, sub: 'Depois do jantar' });
 

@@ -41,4 +41,4 @@ export function quando(x) {
   if (x.dias === 1) return 'Amanhã';
   return `Faltam ${x.dias} dias`;
 }
-export const pendentes = () => listar().filter(x => !x.entregue && ['atrasada', 'urgente', 'atencao', 'aviso'].includes(x.nivel));
+export const pendentes = () => { const f = S.get('config', {}).feriasAte; if (f && ymd(new Date()) < f) return []; return listar().filter(x => !x.entregue && ['atrasada', 'urgente', 'atencao', 'aviso'].includes(x.nivel)); };
